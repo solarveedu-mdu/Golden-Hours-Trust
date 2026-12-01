@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /donate/success
+Disallow: /donate/failed
+Disallow: /newsletter/
+Disallow: /admin
+
+# Update the domain below before deploying
+Sitemap: https://www.goldenhearttrust.example/sitemap.xml

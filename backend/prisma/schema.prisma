@@ -1,0 +1,596 @@
+// Golden Heart Trust — data model (MySQL via Prisma).
+//
+// Notes
+// - Public content is managed through the admin panel (/admin), which authenticates
+//   AdminUser accounts with server-side sessions (AdminSession).
+// - List-like fields (objectives, skills, social links, …) are stored as JSON
+//   strings in TEXT columns so the schema behaves identically on MySQL 8 and
+//   MariaDB. Use the helpers in src/utils/json.ts to read/write them.
+// - `isSample` marks development placeholder content. The frontend shows a
+//   visible "Sample" badge for these rows. Remove them before going live.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider          = "mysql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+}
+
+// ─────────────────────────────── Enums ───────────────────────────────
+
+enum ProjectStatus {
+  UPCOMING
+  ACTIVE
+  COMPLETED
+}
+
+/// Payment lifecycle. Only CAPTURED (and the refund states that follow it) represent money received,
+/// and every transition into them originates from verified Razorpay data (signature + API, or a signed webhook).
+enum DonationStatus {
+  PENDING // donation saved, Razorpay order not created yet
+  CREATED // Razorpay order created, awaiting payment
+  AUTHORIZED // bank authorised the payment; NOT yet captured, so not a successful donation
+  CAPTURED // payment captured by Razorpay: the only successful state
+  FAILED // payment failed / order could not be created / checkout abandoned
+  REFUNDED // fully refunded after capture
+  PARTIALLY_REFUNDED // partly refunded after capture
+}
+
+/// Razorpay key mode the record was created with. Test and live data are never mixed in totals.
+enum GatewayMode {
+  TEST
+  LIVE
+}
+
+enum WebhookProcessingStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
+enum RefundStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+enum VolunteerStatus {
+  RECEIVED
+  CONTACTED
+  ACCEPTED
+  DECLINED
+}
+
+enum EnquiryStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum SubscriberStatus {
+  SUBSCRIBED
+  UNSUBSCRIBED
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+enum AdminRole {
+  SUPER_ADMIN // full access incl. admin users
+  EDITOR // content + submissions
+}
+
+enum RegistrationStatus {
+  CONFIRMED
+  CANCELLED
+  WAITLISTED
+}
+
+// ─────────────────────────── Organisation ────────────────────────────
+
+model Organization {
+  id                   Int      @id @default(autoincrement())
+  name                 String   @db.VarChar(150)
+  tagline              String?  @db.VarChar(255)
+  shortDescription     String   @db.Text
+  about                String   @db.Text
+  story                String?  @db.Text
+  mission              String   @db.Text
+  vision               String   @db.Text
+  /// JSON: [{ title, description }]
+  coreValues           String   @db.Text
+  /// JSON: [{ year, title, description }]
+  timeline             String?  @db.Text
+  foundedYear          Int?
+  /// Only publish when verified against official documents.
+  registrationType     String?  @db.VarChar(120)
+  registrationNumber   String?  @db.VarChar(120)
+  registrationVerified Boolean  @default(false)
+  /// e.g. "Section 80G of the Income Tax Act, 1961" — only when an approval exists.
+  taxExemptionDetails  String?  @db.Text
+  taxExemptionVerified Boolean  @default(false)
+  pan                  String?  @db.VarChar(20)
+  email                String?  @db.VarChar(190)
+  phone                String?  @db.VarChar(30)
+  whatsapp             String?  @db.VarChar(30)
+  addressLine          String?  @db.VarChar(255)
+  city                 String?  @db.VarChar(100)
+  state                String?  @db.VarChar(100)
+  country              String   @default("India") @db.VarChar(100)
+  postalCode           String?  @db.VarChar(20)
+  latitude             Decimal? @db.Decimal(10, 7)
+  longitude            Decimal? @db.Decimal(10, 7)
+  /// JSON: { facebook?, instagram?, x?, youtube?, linkedin? }
+  socialLinks          String?  @db.Text
+  logoUrl              String?  @db.VarChar(500)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  teamMembers TeamMember[]
+}
+
+model TeamMember {
+  id             Int          @id @default(autoincrement())
+  organizationId Int
+  name           String       @db.VarChar(150)
+  role           String       @db.VarChar(150)
+  bio            String?      @db.Text
+  photoUrl       String?      @db.VarChar(500)
+  isFounder      Boolean      @default(false)
+  /// True while real details have not yet been supplied.
+  isPlaceholder  Boolean      @default(false)
+  sortOrder      Int          @default(0)
+  isPublished    Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, isPublished, sortOrder])
+}
+
+model SiteSetting {
+  id          Int      @id @default(autoincrement())
+  key         String   @unique @db.VarChar(100)
+  /// Plain text or JSON string.
+  value       String   @db.Text
+  description String?  @db.VarChar(255)
+  /// Only settings with isPublic = true are exposed through the public API.
+  isPublic    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ───────────────────────────── Content ───────────────────────────────
+
+model Cause {
+  id               Int      @id @default(autoincrement())
+  slug             String   @unique @db.VarChar(120)
+  title            String   @db.VarChar(150)
+  category         String   @db.VarChar(60)
+  icon             String   @default("Heart") @db.VarChar(40)
+  shortDescription String   @db.VarChar(400)
+  description      String   @db.Text
+  /// JSON: string[]
+  objectives       String   @db.Text
+  /// JSON: string[]
+  activities       String   @db.Text
+  coverImage       String   @db.VarChar(500)
+  isFeatured       Boolean  @default(false)
+  isActive         Boolean  @default(true)
+  sortOrder        Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  projects       Project[]
+  donations      Donation[]
+  successStories SuccessStory[]
+
+  @@index([isActive, sortOrder])
+  @@index([category])
+}
+
+model Project {
+  id            Int           @id @default(autoincrement())
+  slug          String        @unique @db.VarChar(140)
+  title         String        @db.VarChar(180)
+  summary       String        @db.VarChar(400)
+  description   String        @db.Text
+  location      String        @db.VarChar(160)
+  image         String        @db.VarChar(500)
+  startDate     DateTime?     @db.Date
+  endDate       DateTime?     @db.Date
+  budget        Decimal?      @db.Decimal(14, 2)
+  currency      String        @default("INR") @db.VarChar(3)
+  /// 0–100
+  progress      Int           @default(0) @db.TinyInt
+  beneficiaries Int?
+  status        ProjectStatus @default(UPCOMING)
+  isFeatured    Boolean       @default(false)
+  isPublished   Boolean       @default(true)
+  isSample      Boolean       @default(false)
+  causeId       Int?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  cause   Cause?    @relation(fields: [causeId], references: [id], onDelete: SetNull)
+  gallery Gallery[]
+
+  @@index([status, isPublished])
+  @@index([causeId])
+  @@index([isFeatured])
+}
+
+model Event {
+  id               Int       @id @default(autoincrement())
+  slug             String    @unique @db.VarChar(140)
+  title            String    @db.VarChar(180)
+  summary          String    @db.VarChar(400)
+  description      String    @db.Text
+  image            String    @db.VarChar(500)
+  startDate        DateTime
+  endDate          DateTime?
+  location         String    @db.VarChar(200)
+  venue            String?   @db.VarChar(200)
+  capacity         Int?
+  registrationOpen Boolean   @default(true)
+  isPublished      Boolean   @default(true)
+  isSample         Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  registrations EventRegistration[]
+  gallery       Gallery[]
+
+  @@index([startDate, isPublished])
+}
+
+model EventRegistration {
+  id          Int                @id @default(autoincrement())
+  referenceId String             @unique @db.VarChar(40)
+  eventId     Int
+  fullName    String             @db.VarChar(120)
+  email       String             @db.VarChar(190)
+  phone       String             @db.VarChar(20)
+  attendees   Int                @default(1) @db.TinyInt
+  message     String?            @db.Text
+  status      RegistrationStatus @default(CONFIRMED)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, email])
+  @@index([eventId, status])
+}
+
+model Gallery {
+  id                 Int       @id @default(autoincrement())
+  title              String    @db.VarChar(180)
+  description        String?   @db.VarChar(500)
+  /// Required, descriptive alternative text for accessibility & SEO.
+  alt                String    @db.VarChar(255)
+  type               MediaType @default(IMAGE)
+  category           String    @db.VarChar(60)
+  /// Full URL (Cloudinary, CDN or other). Used when cloudinaryPublicId is empty.
+  url                String    @db.VarChar(500)
+  /// If set and Cloudinary is configured, the API builds an optimised Cloudinary URL.
+  cloudinaryPublicId String?   @db.VarChar(255)
+  thumbnailUrl       String?   @db.VarChar(500)
+  width              Int?
+  height             Int?
+  sortOrder          Int       @default(0)
+  isPublished        Boolean   @default(true)
+  isSample           Boolean   @default(false)
+  projectId          Int?
+  eventId            Int?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  event   Event?   @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@index([category, isPublished])
+  @@index([type])
+  @@index([projectId])
+  @@index([eventId])
+}
+
+/// Short quotes. Publish only with documented consent from the person quoted.
+model Testimonial {
+  id              Int      @id @default(autoincrement())
+  quote           String   @db.Text
+  name            String?  @db.VarChar(120)
+  isAnonymous     Boolean  @default(false)
+  role            String?  @db.VarChar(120)
+  location        String?  @db.VarChar(120)
+  photoUrl        String?  @db.VarChar(500)
+  /// A photo may only be shown when photoConsent is true.
+  photoConsent    Boolean  @default(false)
+  consentObtained Boolean  @default(false)
+  isPublished     Boolean  @default(false)
+  isSample        Boolean  @default(false)
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([isPublished, consentObtained])
+}
+
+/// Longer beneficiary stories. Publish only with documented consent.
+model SuccessStory {
+  id              Int      @id @default(autoincrement())
+  slug            String   @unique @db.VarChar(140)
+  title           String   @db.VarChar(180)
+  beneficiaryName String?  @db.VarChar(120)
+  isAnonymous     Boolean  @default(true)
+  location        String?  @db.VarChar(120)
+  summary         String   @db.VarChar(400)
+  story           String   @db.Text
+  photoUrl        String?  @db.VarChar(500)
+  photoConsent    Boolean  @default(false)
+  consentObtained Boolean  @default(false)
+  isPublished     Boolean  @default(false)
+  isSample        Boolean  @default(false)
+  causeId         Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  cause Cause? @relation(fields: [causeId], references: [id], onDelete: SetNull)
+
+  @@index([isPublished, consentObtained])
+  @@index([causeId])
+}
+
+// ─────────────────────────── Submissions ─────────────────────────────
+
+model Donor {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique @db.VarChar(190)
+  fullName  String   @db.VarChar(120)
+  mobile    String   @db.VarChar(20)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  donations Donation[]
+
+  @@index([createdAt])
+}
+
+/// One donation attempt. Card numbers, CVV, UPI PINs or bank credentials are never stored —
+/// Razorpay Checkout collects them directly.
+model Donation {
+  id                 Int            @id @default(autoincrement())
+  /// Public, unguessable reference shown to the donor (e.g. GHT-DON-7K3M9Q2XWP).
+  donationReference  String         @unique @db.VarChar(40)
+  /// Client-generated key that makes "create order" idempotent (double clicks, retries after network errors).
+  idempotencyKey     String?        @unique @db.VarChar(64)
+  /// SHA-256 of the normalised request, so an idempotency key cannot be replayed with a different payload.
+  requestFingerprint String?        @db.VarChar(64)
+  /// Sequential human-readable receipt number, assigned when the payment is captured.
+  receiptNumber      String?        @unique @db.VarChar(40)
+  donorId            Int
+  causeId            Int?
+  /// Amount in rupees (2 dp). Razorpay receives the value in paise.
+  amount             Decimal        @db.Decimal(12, 2)
+  /// Sum of refunds that are pending or processed at Razorpay.
+  amountRefunded     Decimal        @default(0) @db.Decimal(12, 2)
+  currency           String         @default("INR") @db.VarChar(3)
+  purpose            String         @db.VarChar(120)
+  message            String?        @db.VarChar(500)
+  anonymous          Boolean        @default(false)
+  paymentStatus      DonationStatus @default(PENDING)
+  paymentGateway     String         @default("razorpay") @db.VarChar(20)
+  gatewayMode        GatewayMode
+  gatewayOrderId     String?        @unique @db.VarChar(64)
+  gatewayPaymentId   String?        @unique @db.VarChar(64)
+  /// e.g. "upi", "card", "netbanking", "wallet" — never card numbers or UPI IDs.
+  paymentMethod      String?        @db.VarChar(30)
+  failureReason      String?        @db.VarChar(255)
+  authorizedAt       DateTime?
+  capturedAt         DateTime?
+  /// Last time the server re-checked this order with Razorpay (throttles reconciliation).
+  lastReconciledAt   DateTime?
+  emailSentAt        DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  donor         Donor                 @relation(fields: [donorId], references: [id], onDelete: Restrict)
+  cause         Cause?                @relation(fields: [causeId], references: [id], onDelete: SetNull)
+  refunds       Refund[]
+  auditLogs     PaymentAuditLog[]
+  webhookEvents PaymentWebhookEvent[]
+
+  @@index([donorId])
+  @@index([causeId])
+  @@index([paymentStatus, createdAt])
+  @@index([paymentStatus, capturedAt])
+  @@index([gatewayMode, paymentStatus])
+  @@index([paymentMethod])
+  @@index([createdAt])
+}
+
+/// Every Razorpay webhook delivery that passed signature verification. The unique event ID makes
+/// processing idempotent: a redelivered event is acknowledged without being applied twice.
+model PaymentWebhookEvent {
+  id               Int                     @id @default(autoincrement())
+  /// Razorpay's X-Razorpay-Event-Id header.
+  gatewayEventId   String                  @unique @db.VarChar(64)
+  eventType        String                  @db.VarChar(60)
+  processingStatus WebhookProcessingStatus @default(RECEIVED)
+  donationId       Int?
+  /// Payment / refund / order ID the event refers to (no personal data is stored).
+  entityId         String?                 @db.VarChar(64)
+  attempts         Int                     @default(1)
+  errorMessage     String?                 @db.VarChar(255)
+  processedAt      DateTime?
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  donation Donation? @relation(fields: [donationId], references: [id], onDelete: SetNull)
+
+  @@index([donationId])
+  @@index([processingStatus, createdAt])
+}
+
+model Refund {
+  id              Int          @id @default(autoincrement())
+  donationId      Int
+  gatewayRefundId String       @unique @db.VarChar(64)
+  amount          Decimal      @db.Decimal(12, 2)
+  status          RefundStatus @default(PENDING)
+  processedAt     DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  donation Donation @relation(fields: [donationId], references: [id], onDelete: Cascade)
+
+  @@index([donationId])
+  @@index([status, createdAt])
+}
+
+/// Append-only trail of every payment state change and its source (verify / webhook / reconcile / admin).
+model PaymentAuditLog {
+  id         Int             @id @default(autoincrement())
+  donationId Int
+  action     String          @db.VarChar(60)
+  fromStatus DonationStatus?
+  toStatus   DonationStatus?
+  /// VERIFY | WEBHOOK | RECONCILE | ADMIN | SYSTEM
+  source     String          @db.VarChar(20)
+  detail     String?         @db.VarChar(500)
+  adminId    Int?
+  createdAt  DateTime        @default(now())
+
+  donation Donation @relation(fields: [donationId], references: [id], onDelete: Cascade)
+
+  @@index([donationId, createdAt])
+  @@index([createdAt])
+}
+
+model Volunteer {
+  id           Int             @id @default(autoincrement())
+  referenceId  String          @unique @db.VarChar(40)
+  fullName     String          @db.VarChar(120)
+  email        String          @db.VarChar(190)
+  phone        String          @db.VarChar(20)
+  dateOfBirth  DateTime        @db.Date
+  gender       String?         @db.VarChar(30)
+  address      String          @db.VarChar(255)
+  city         String          @db.VarChar(100)
+  occupation   String          @db.VarChar(120)
+  /// JSON: string[]
+  skills       String          @db.Text
+  /// JSON: string[]
+  interests    String          @db.Text
+  availability String          @db.VarChar(60)
+  message      String?         @db.Text
+  consentAt    DateTime
+  status       VolunteerStatus @default(RECEIVED)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@index([email])
+  @@index([status, createdAt])
+}
+
+model ContactEnquiry {
+  id          Int           @id @default(autoincrement())
+  referenceId String        @unique @db.VarChar(40)
+  fullName    String        @db.VarChar(120)
+  email       String        @db.VarChar(190)
+  phone       String?       @db.VarChar(20)
+  subject     String        @db.VarChar(180)
+  message     String        @db.Text
+  status      EnquiryStatus @default(NEW)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([status, createdAt])
+  @@index([email])
+}
+
+model NewsletterSubscriber {
+  id               Int              @id @default(autoincrement())
+  email            String           @unique @db.VarChar(190)
+  status           SubscriberStatus @default(SUBSCRIBED)
+  unsubscribeToken String           @unique @db.VarChar(64)
+  source           String?          @db.VarChar(60)
+  subscribedAt     DateTime         @default(now())
+  unsubscribedAt   DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([status, createdAt])
+}
+
+// ─────────────────────────────── Admin ───────────────────────────────
+
+model AdminUser {
+  id           Int       @id @default(autoincrement())
+  name         String    @db.VarChar(120)
+  email        String    @unique @db.VarChar(190)
+  /// scrypt hash: scrypt$<salt>$<hash>
+  passwordHash String    @db.VarChar(255)
+  role         AdminRole @default(EDITOR)
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  sessions AdminSession[]
+}
+
+model AdminSession {
+  /// SHA-256 of the session token (the raw token only lives in the httpOnly cookie)
+  id        String    @id @db.VarChar(64)
+  userId    Int
+  expiresAt DateTime
+  ip        String?   @db.VarChar(64)
+  userAgent String?   @db.VarChar(255)
+  createdAt DateTime  @default(now())
+  user      AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// ─────────────────────────────── CMS ─────────────────────────────────
+
+/// Editable, re-orderable page sections (e.g. homepage hero, CTAs, section headings).
+model PageSection {
+  id          Int      @id @default(autoincrement())
+  page        String   @db.VarChar(40)
+  key         String   @db.VarChar(60)
+  label       String   @db.VarChar(120)
+  title       String?  @db.VarChar(255)
+  subtitle    String?  @db.Text
+  body        String?  @db.Text
+  image       String?  @db.VarChar(500)
+  ctaLabel    String?  @db.VarChar(80)
+  ctaUrl      String?  @db.VarChar(255)
+  sortOrder   Int      @default(0)
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([page, key])
+  @@index([page, sortOrder])
+}
+
+/// Per-page SEO overrides (path like "/about").
+model SeoSetting {
+  id          Int      @id @default(autoincrement())
+  path        String   @unique @db.VarChar(160)
+  title       String   @db.VarChar(160)
+  description String   @db.VarChar(320)
+  ogImage     String?  @db.VarChar(500)
+  noindex     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
