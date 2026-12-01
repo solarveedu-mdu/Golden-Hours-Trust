@@ -5,7 +5,7 @@ import { Seo } from '@/components/ui/Seo';
 import { PageHero } from '@/components/PageHero';
 import { EventCard } from '@/components/Cards';
 import { CardGridSkeleton, EmptyState, ErrorState, SectionHeading } from '@/components/ui/Elements';
-import { EventsCoverflow, type CoverflowSlide } from '@/components/EventsCoverflow';
+import { EventsCoverflow, isVideoUrl, type CoverflowSlide } from '@/components/EventsCoverflow';
 import { useOrganization } from '@/context/OrganizationContext';
 import { Reveal, Stagger, StaggerItem } from '@/components/ui/Motion';
 import { useApi } from '@/hooks/useApi';
@@ -32,7 +32,7 @@ function OurEventsShowcase() {
     ? cfg!.slides.map((s, i) => ({ key: `c${i}-${s.image}`, src: s.image, title: s.title, href: s.link || undefined }))
     : [
         ...(events.data ?? []).filter((e) => e.image).map((e) => ({ key: `e${e.id}`, src: e.image, title: e.title, href: `/events/${e.slug}` })),
-        ...(gallery.data ?? []).map((g) => ({ key: `g${g.id}`, src: g.url, title: g.title })),
+        ...(gallery.data ?? []).filter((g) => !isVideoUrl(g.url)).map((g) => ({ key: `g${g.id}`, src: g.url, title: g.title })),
       ]
         .filter((s) => !seen.has(s.src) && seen.add(s.src))
         .slice(0, 15);

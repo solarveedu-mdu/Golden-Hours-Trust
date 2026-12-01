@@ -1,15 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, GalleryHorizontalEnd, Plus, Trash2 } from 'lucide-react';
-import { ApiError } from '@/services/api';
+import { ArrowLeft, ArrowRight, ChevronDown, ExternalLink, GalleryHorizontalEnd, ImagePlus, RotateCcw, Trash2, Upload } from 'lucide-react';
+import { api, ApiError } from '@/services/api';
 import { useOrganization } from '@/context/OrganizationContext';
 import type { EventsShowcase } from '@/types';
-import { cn } from '@/utils';
+import { cn, imageUrl } from '@/utils';
 import { adminApi } from '../api';
-import { ImageField } from './ImageField';
+import { isVideoUrl } from '@/components/EventsCoverflow';
 import { Btn, Switch, useToast } from './ui';
 
 export const SHOWCASE_DEFAULTS: EventsShowcase = { enabled: true, eyebrow: 'Moments that matter', title: 'Our Events', source: 'auto', slides: [] };
+
+const MAX_MB = 5;
+const tileBtn = 'grid h-9 w-9 place-items-center rounded-lg bg-white/95 text-forest shadow-soft transition hover:bg-gold hover:text-deep disabled:pointer-events-none disabled:opacity-40';
+const tileInput = 'w-full rounded-lg border border-forest/10 bg-ivory px-2.5 py-1.5 text-xs outline-none focus:border-gold focus:bg-white focus:ring-2 focus:ring-gold/20';
 
 const input = 'w-full rounded-xl border border-forest/15 bg-white px-3.5 py-3 text-sm outline-none focus:border-gold focus:ring-4 focus:ring-gold/20';
 
@@ -29,17 +33,76 @@ export function EventsShowcaseCard() {
     if (saved) setV({ ...SHOWCASE_DEFAULTS, ...saved });
   }, [settings.data]);
 
-  const set = <K extends keyof EventsShowcase>(k: K, val: EventsShowcase[K]) => setV((o) => ({ ...o, [k]: val }));
-  const setSlide = (i: number, patch: Partial<EventsShowcase['slides'][number]>) =>
-    setV((o) => ({ ...o, slides: o.slides.map((s, j) => (j === i ? { ...s, ...patch } : s)) }));
-  const moveSlide = (i: number, dir: -1 | 1) =>
-    setV((o) => {
+  // The photos “Automatic” mode shows on the website (same rules as the Events page).
+  const autoQuery = useQuery({
+    queryKey: ['showcase-auto-photos'],
+    queryFn: async () => {
+      const [events, gallery] = await Promise.all([api.events({ when: 'all' }), api.gallery({ type: 'IMAGE', limit: 24 })]);
+      const seen = new Set<string>();
+      return [
+        ...events.data.filter((e) => e.image).map((e) => ({ image: e.image, title: e.title, link: `/events/${e.slug}` })),
+        ...gallery.data.filter((g) => !isVideoUrl(g.url)).map((g) => ({ image: g.url, title: g.title, link: '' })),
+      ]
+        .filter((s) => !seen.has(s.image) && seen.add(s.image))
+        .slice(0, 15);
+    },
+    enabled: v.source === 'auto',
+    staleTime: 60_000,
+  });
+  const autoSlides = autoQuery.data ?? [];
+  const autoLoading = autoQuery.isLoading;
+
+  type Slide = EventsShowcase['slides'][number];
+  /** What the grid shows: your own list, or the automatic photos. */
+  const shown: Slide[] = v.source === 'custom' ? v.slides : autoSlides;
+  /** Every edit works on your own list; the first edit copies the automatic photos into it. */
+  const edit = (fn: (list: Slide[]) => Slide[]) =>
+    setV((o) => ({ ...o, source: 'custom', slides: fn(o.source === 'custom' ? o.slides : autoSlides.map((x) => ({ ...x }))) }));
+  const patchAt = (i: number, patch: Partial<Slide>) => edit((l) => l.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const removeAt = (i: number) => edit((l) => l.filter((_, j) => j !== i));
+  const moveTo = (i: number, dir: -1 | 1) =>
+    edit((l) => {
       const j = i + dir;
-      if (j < 0 || j >= o.slides.length) return o;
-      const slides = [...o.slides];
-      [slides[i], slides[j]] = [slides[j]!, slides[i]!];
-      return { ...o, slides };
+      if (j < 0 || j >= l.length) return l;
+      const next = [...l];
+      [next[i], next[j]] = [next[j]!, next[i]!];
+      return next;
     });
+  const resetToAuto = () => setV((o) => ({ ...o, source: 'auto', slides: [] }));
+
+  // Upload: replace photo i, or add a new photo at the end.
+  const fileRef = useRef<HTMLInputElement>(null);
+  const target = useRef<number | 'new'>('new');
+  const [uploading, setUploading] = useState<number | 'new' | null>(null);
+  const [progress, setProgress] = useState(0);
+  const pick = (t: number | 'new') => {
+    target.current = t;
+    fileRef.current?.click();
+  };
+  const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp|avif)$/.test(file.type)) return toast('Please choose a JPG, PNG, WebP or AVIF image.', 'error');
+    if (file.size > MAX_MB * 1024 * 1024) return toast(`Image must be under ${MAX_MB} MB.`, 'error');
+    const t = target.current;
+    setUploading(t);
+    setProgress(0);
+    try {
+      const { url } = await adminApi.upload(file, setProgress);
+      if (t === 'new') edit((l) => [...l, { image: url, title: '', link: '' }]);
+      else patchAt(t, { image: url });
+      toast('Photo uploaded. Click “Save slideshow” to publish.');
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : 'Upload failed.', 'error');
+    } finally {
+      setUploading(null);
+    }
+  };
+
+  const set = <K extends keyof EventsShowcase>(k: K, val: EventsShowcase[K]) => setV((o) => ({ ...o, [k]: val }));
+  const savedJson = JSON.stringify({ ...SHOWCASE_DEFAULTS, ...((settings.data?.events_showcase as EventsShowcase | undefined) ?? {}) });
+  const dirty = settings.isSuccess && JSON.stringify(v) !== savedJson;
 
   const save = async () => {
     setErrors({});
@@ -102,66 +165,92 @@ export function EventsShowcaseCard() {
             </label>
           </div>
 
-          <fieldset>
-            <legend className="mb-2 text-sm font-semibold text-forest">Photos</legend>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {(
-                [
-                  { k: 'auto', t: 'Automatic', d: 'Cover photos of all events, then Gallery images (up to 15).' },
-                  { k: 'custom', t: 'Choose my own photos', d: 'Upload the photos below, with an optional title and link.' },
-                ] as const
-              ).map((o) => (
-                <label
-                  key={o.k}
-                  className={cn('flex cursor-pointer gap-3 rounded-xl border p-4 transition-colors', v.source === o.k ? 'border-gold bg-gold/5 ring-2 ring-gold/30' : 'border-forest/15 hover:bg-ivory')}
-                >
-                  <input type="radio" name="showcase-source" className="mt-1 accent-[var(--color-forest)]" checked={v.source === o.k} onChange={() => set('source', o.k)} />
-                  <span>
-                    <span className="block text-sm font-semibold text-forest">{o.t}</span>
-                    <span className="block text-xs text-muted">{o.d}</span>
+          {/* Photos: one editable grid. Editing the automatic photos turns them into your own list. */}
+          <div className="rounded-xl bg-ivory p-4 ring-1 ring-forest/10">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-forest">
+                  Photos ({shown.length}){' '}
+                  <span className={cn('ml-1 rounded-full px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wider', v.source === 'auto' ? 'bg-forest/10 text-forest' : 'bg-gold/20 text-gold-deep')}>
+                    {v.source === 'auto' ? 'Automatic' : 'Your own photos'}
                   </span>
-                </label>
-              ))}
+                </p>
+                <p className="text-xs text-muted">
+                  {v.source === 'auto'
+                    ? 'Taken from event cover photos and the Gallery. Hover a photo to replace, remove or move it, or add your own.'
+                    : 'Hover a photo to replace, remove or move it. Titles and links are optional.'}
+                </p>
+              </div>
+              {v.source === 'custom' && (
+                <button type="button" onClick={resetToAuto} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-forest hover:bg-cream">
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Back to automatic photos
+                </button>
+              )}
             </div>
-          </fieldset>
 
-          {v.source === 'custom' && (
-            <div>
-              <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-                {v.slides.map((s, i) => (
-                  <li key={i} className="rounded-xl bg-ivory p-3 ring-1 ring-forest/10">
-                    <div className="mb-2 flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-gold-deep">Photo {i + 1}</span>
-                      <span className="flex">
-                        <button type="button" className="grid h-8 w-8 place-items-center rounded-lg text-forest hover:bg-cream disabled:opacity-30" disabled={i === 0} onClick={() => moveSlide(i, -1)} aria-label={`Move photo ${i + 1} up`}>
-                          <ArrowUp className="h-4 w-4" />
+            {v.source === 'auto' && autoLoading ? (
+              <p className="text-xs text-muted">Loading photos…</p>
+            ) : (
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+                {shown.map((s, i) => (
+                  <li key={`${i}-${s.image}`} className="overflow-hidden rounded-xl bg-white shadow-soft ring-1 ring-forest/10">
+                    <div className="group relative aspect-[3/2] bg-cream">
+                      {s.image && <img src={imageUrl(s.image, 400)} alt="" loading="lazy" className="h-full w-full object-cover" />}
+                      <span className="absolute left-2 top-2 grid h-6 min-w-6 place-items-center rounded-full bg-deep/80 px-1.5 text-[0.7rem] font-bold text-white">{i + 1}</span>
+                      {uploading === i && <span className="absolute inset-0 grid place-items-center bg-deep/60 text-sm font-semibold text-white">Uploading… {progress}%</span>}
+                      <div className="absolute inset-0 flex items-center justify-center gap-1.5 bg-deep/55 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+                        <button type="button" onClick={() => moveTo(i, -1)} disabled={i === 0} className={tileBtn} aria-label={`Move photo ${i + 1} earlier`}>
+                          <ArrowLeft className="h-4 w-4" />
                         </button>
-                        <button type="button" className="grid h-8 w-8 place-items-center rounded-lg text-forest hover:bg-cream disabled:opacity-30" disabled={i === v.slides.length - 1} onClick={() => moveSlide(i, 1)} aria-label={`Move photo ${i + 1} down`}>
-                          <ArrowDown className="h-4 w-4" />
+                        <button type="button" onClick={() => pick(i)} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-gold px-3 text-xs font-semibold text-deep shadow-soft transition hover:bg-gold-light" aria-label={`Replace photo ${i + 1}`}>
+                          <Upload className="h-4 w-4" /> Replace
                         </button>
-                        <button type="button" className="grid h-8 w-8 place-items-center rounded-lg text-red-600 hover:bg-red-50" onClick={() => setV((o) => ({ ...o, slides: o.slides.filter((_, j) => j !== i) }))} aria-label={`Remove photo ${i + 1}`}>
+                        <button type="button" onClick={() => removeAt(i)} className={cn(tileBtn, 'hover:bg-red-600 hover:text-white')} aria-label={`Remove photo ${i + 1}`}>
                           <Trash2 className="h-4 w-4" />
                         </button>
-                      </span>
+                        <button type="button" onClick={() => moveTo(i, 1)} disabled={i === shown.length - 1} className={tileBtn} aria-label={`Move photo ${i + 1} later`}>
+                          <ArrowRight className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
-                    <ImageField label="Photo" value={s.image || null} onChange={(url) => setSlide(i, { image: url ?? '' })} error={errors[`slides.${i}.image`]} hint="Landscape (3:2), e.g. 1500×1000" />
-                    <input className={cn(input, 'mt-3')} placeholder="Title (shown under the photo)" maxLength={120} value={s.title} onChange={(e) => setSlide(i, { title: e.target.value })} aria-label={`Photo ${i + 1} title`} />
-                    <input className={cn(input, 'mt-2')} placeholder="Link (optional) e.g. /events/health-camp" maxLength={300} value={s.link} onChange={(e) => setSlide(i, { link: e.target.value })} aria-label={`Photo ${i + 1} link`} />
-                    {errors[`slides.${i}.link`] && <p className="mt-1 text-xs text-red-700">{errors[`slides.${i}.link`]}</p>}
+                    <div className="space-y-1.5 p-2">
+                      <input className={tileInput} placeholder="Title (optional)" maxLength={120} value={s.title} onChange={(e) => patchAt(i, { title: e.target.value })} aria-label={`Photo ${i + 1} title`} />
+                      <input className={tileInput} placeholder="Link (optional) /events/…" maxLength={300} value={s.link} onChange={(e) => patchAt(i, { link: e.target.value })} aria-label={`Photo ${i + 1} link`} />
+                      {(errors[`slides.${i}.link`] || errors[`slides.${i}.image`]) && <p className="text-[0.7rem] text-red-700">{errors[`slides.${i}.link`] || errors[`slides.${i}.image`]}</p>}
+                    </div>
                   </li>
                 ))}
+                {shown.length < 30 && (
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => pick('new')}
+                      className="grid aspect-[3/2] w-full place-items-center rounded-xl border-2 border-dashed border-forest/20 text-sm font-semibold text-forest/70 transition-colors hover:border-gold hover:bg-gold/5 hover:text-forest"
+                    >
+                      <span className="text-center">
+                        {uploading === 'new' ? (
+                          <>Uploading… {progress}%</>
+                        ) : (
+                          <>
+                            <ImagePlus className="mx-auto mb-1.5 h-7 w-7" aria-hidden />
+                            Add photo
+                          </>
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                )}
               </ul>
-              <Btn type="button" variant="outline" size="sm" className="mt-4" disabled={v.slides.length >= 30} onClick={() => setV((o) => ({ ...o, slides: [...o.slides, { image: '', title: '', link: '' }] }))}>
-                <Plus className="h-4 w-4" aria-hidden /> Add photo
-              </Btn>
-              {!v.slides.length && <p className="mt-2 text-xs text-muted">No photos yet — click “Add photo”. At least 2 are needed.</p>}
-            </div>
-          )}
+            )}
+            <p className="mt-3 text-xs text-muted">Landscape photos (3:2, e.g. 1500×1000) fit best · JPG, PNG, WebP or AVIF · up to {MAX_MB} MB.</p>
+            <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif" className="sr-only" tabIndex={-1} onChange={(e) => void onFile(e)} />
+          </div>
 
           <div className="flex flex-wrap items-center justify-end gap-3 border-t border-forest/10 pt-4">
             <a href="/events" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-forest/15 bg-white px-4 text-sm font-semibold text-forest">
               <ExternalLink className="h-4 w-4" aria-hidden /> View Events page
             </a>
+            {dirty && <span className="mr-auto rounded-full bg-gold/20 px-3 py-1 text-xs font-semibold text-gold-deep">Unsaved changes</span>}
             <Btn type="button" loading={saving} onClick={() => void save()}>
               Save slideshow
             </Btn>

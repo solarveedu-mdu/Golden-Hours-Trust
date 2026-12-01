@@ -207,3 +207,6 @@ export function EventsCoverflow({ slides, className }: { slides: CoverflowSlide[
     </div>
   );
 }
+
+/** Video files cannot be slideshow photos (a video saved as an image would show as a blank card). */
+export const isVideoUrl = (u: string) => /\.(mp4|webm|mov|m4v)(\?|$)|\/video\/upload\//i.test(u);
