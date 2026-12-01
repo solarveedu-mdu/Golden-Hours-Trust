@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
-import { App } from './App';
+import { App, preloadRoute } from './App';
 import { OrganizationProvider } from './context/OrganizationContext';
 // Self-hosted brand fonts (latin subsets only) — no render-blocking third-party requests.
 import '@fontsource-variable/plus-jakarta-sans/wght.css';
@@ -20,7 +20,18 @@ if (window.location.pathname === '/') {
   preloadHeroImage(first ?? HERO_IMAGE, true);
 }
 
-createRoot(document.getElementById('root')!).render(
+// After a new deploy, old page files no longer exist: reload once to get the new version.
+window.addEventListener('vite:preloadError', (event) => {
+  if (sessionStorage.getItem('ght:reloaded')) return;
+  sessionStorage.setItem('ght:reloaded', '1');
+  event.preventDefault();
+  window.location.reload();
+});
+window.addEventListener('load', () => setTimeout(() => sessionStorage.removeItem('ght:reloaded'), 10000));
+
+// Fetch the current page's code first (max 3 s), so the first paint is the real page — no loading panel.
+const render = () =>
+  createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {/* reducedMotion="user" honours the OS "reduce motion" accessibility setting everywhere. */}
     <MotionConfig reducedMotion="user">
@@ -31,4 +42,5 @@ createRoot(document.getElementById('root')!).render(
       </BrowserRouter>
     </MotionConfig>
   </StrictMode>,
-);
+  );
+void Promise.race([preloadRoute(window.location.pathname).catch(() => undefined), new Promise((r) => setTimeout(r, 3000))]).then(render);

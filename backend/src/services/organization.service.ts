@@ -7,7 +7,7 @@ let cache: { at: number; value: Org | null } | null = null;
 const TTL = 60_000;
 
 /** Used only until the organisation record has been read (e.g. an empty database). */
-export const DEFAULT_ORGANIZATION_NAME = 'Golden Heart Trust';
+export const DEFAULT_ORGANIZATION_NAME = 'Golden Hours Trust';
 let lastKnownName = DEFAULT_ORGANIZATION_NAME;
 
 /** Organisation record (cached briefly — it changes rarely). */

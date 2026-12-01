@@ -84,3 +84,37 @@ export function imageSrcSet(src: string, maxWidth = 1920): string | undefined {
     .map((w) => `${imageUrl(src, w)} ${w}w`)
     .join(', ');
 }
+
+/**
+ * Remember the exact hero photo URL a page displayed (the browser-cached file), so on the next
+ * refresh index.html can paint it instantly — before any JavaScript loads.
+ */
+export function rememberHeroImage(url: string | undefined | null, height?: number, pathname = window.location.pathname) {
+  if (!url || pathname.startsWith('/admin')) return;
+  try {
+    localStorage.setItem(`ght:hero:${pathname}`, JSON.stringify({ u: url, h: height ? Math.round(height) : 0, w: window.innerWidth }));
+  } catch {
+    /* storage full / private mode */
+  }
+}
+
+/** True while index.html's instant hero photo is on screen (refresh / first load only). */
+export function takeInstantHero(): boolean {
+  return typeof document !== 'undefined' && Boolean(document.getElementById('ght-instant-hero'));
+}
+
+/**
+ * Fade out index.html's instant hero photo once the page's own hero photo has been drawn
+ * (two animation frames later, so the real photo is on screen first — no gap, no flash).
+ */
+export function releaseInstantHero() {
+  const el = typeof document !== 'undefined' ? document.getElementById('ght-instant-hero') : null;
+  if (!el || el.dataset.releasing) return;
+  el.dataset.releasing = '1';
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      el.style.opacity = '0';
+      setTimeout(() => el.remove(), 400);
+    }),
+  );
+}

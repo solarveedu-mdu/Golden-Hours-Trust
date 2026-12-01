@@ -1,4 +1,4 @@
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { useLocation, useOutlet } from 'react-router-dom';
 import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion';
 import { ArrowUp } from 'lucide-react';
@@ -7,7 +7,7 @@ import { Navbar } from './Navbar';
 import { Footer } from './Footer';
 import { useOrganization } from '@/context/OrganizationContext';
 import { useScrolled } from '@/hooks';
-import { SITE_URL, whatsappLink } from '@/utils';
+import { releaseInstantHero, SITE_URL, whatsappLink } from '@/utils';
 import { usePreviewMode } from '@/hooks/usePageContent';
 import { Eye } from 'lucide-react';
 
@@ -90,17 +90,26 @@ function PreviewBanner() {
   );
 }
 
+/** While a page's code loads: a plain dark panel matching the page heroes, with no shapes or dots. */
 function PageFallback() {
-  return (
-    <div className="grid min-h-screen place-items-center bg-ivory" role="status" aria-label="Loading page">
-      <motion.div animate={{ scale: [1, 1.12, 1] }} transition={{ repeat: Infinity, duration: 1.4 }} className="h-10 w-10 rounded-full bg-gold/60" />
-    </div>
-  );
+  return <div className="min-h-screen bg-deep" role="status" aria-label="Loading page" />;
 }
 
 export function RootLayout() {
   const location = useLocation();
   const outlet = useOutlet();
+
+  // Pages without a big hero photo (or after navigating away): remove index.html's instant photo.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (!document.querySelector('[data-hero-photo]')) releaseInstantHero();
+    }, 300);
+    return () => clearTimeout(t);
+  }, [location.pathname]);
+  const firstPath = useRef(location.pathname);
+  useEffect(() => {
+    if (location.pathname !== firstPath.current) releaseInstantHero();
+  }, [location.pathname]);
 
   // Scroll to top on route change (keep position for in-page hash links).
   useEffect(() => {

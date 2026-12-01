@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } fr
 import { ArrowDown, ChevronLeft, ChevronRight, Compass, HeartHandshake, Pause, Play } from 'lucide-react';
 import { ButtonLink } from '@/components/ui/Button';
 import { EASE } from '@/components/ui/Motion';
-import { imageUrl } from '@/utils';
+import { imageUrl, releaseInstantHero, rememberHeroImage, takeInstantHero } from '@/utils';
 import { heroSources, isHeroImageReady, markHeroImageReady, MOBILE_QUERY, preloadHeroImage } from './heroImages';
 import { useIsMobile } from '@/hooks';
 import { HERO_IMAGE } from '@/assets/images';
@@ -38,25 +38,34 @@ const FALLBACK: Slide[] = [
 /** Slide background: tiny blurred placeholder, then the full image fades in once decoded (no flash / pop). */
 function SlideImage({ image, priority }: { image: string; priority: boolean }) {
   const s = heroSources(image);
-  const [loaded, setLoaded] = useState(() => isHeroImageReady(image));
+  // Refresh: index.html already shows this photo, so show it as-is (no blur, fade or zoom-in).
+  const [instant] = useState(() => priority && takeInstantHero());
+  const [loaded, setLoaded] = useState(() => instant || isHeroImageReady(image));
   const imgRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
     // Cached images may finish before React attaches onLoad.
-    if (imgRef.current?.complete && imgRef.current.naturalWidth > 0) setLoaded(true);
+    if (imgRef.current?.complete && imgRef.current.naturalWidth > 0) {
+      setLoaded(true);
+      if (priority) releaseInstantHero();
+    }
   }, []);
 
   return (
-    <div className="relative h-full w-full bg-deep">
+    <div data-hero-photo className="relative h-full w-full bg-deep">
       {!loaded && <img src={s.placeholder} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl" />}
       {/* Cinematic slow zoom starts only once the photo is ready (motion-reduce: static). */}
-      <picture className={`block h-full w-full ${loaded ? 'animate-hero-zoom motion-reduce:animate-none' : ''}`}>
+      <picture className={`block h-full w-full ${loaded && !instant ? 'animate-hero-zoom motion-reduce:animate-none' : ''}`}>
         <source media={MOBILE_QUERY} srcSet={s.portraitSrcSet} sizes="100vw" />
         <img
           ref={imgRef}
-          onLoad={() => {
+          onLoad={(e) => {
             markHeroImageReady(image);
             setLoaded(true);
+            if (priority) {
+              rememberHeroImage(e.currentTarget.currentSrc, e.currentTarget.offsetHeight, '/');
+              releaseInstantHero();
+            }
           }}
           onError={(e) => (e.currentTarget.style.visibility = 'hidden')}
           src={s.src}

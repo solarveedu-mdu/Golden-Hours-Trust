@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform, type Variants } from 'framer-motion';
 import { useIsMobile } from '@/hooks';
 import { Img } from './Img';
-import { cn } from '@/utils';
+import { cn, releaseInstantHero, rememberHeroImage, takeInstantHero } from '@/utils';
 
 export const EASE = [0.22, 1, 0.36, 1] as const;
 const VIEWPORT = { once: true, margin: '-80px 0px' } as const;
@@ -197,18 +197,26 @@ export function CinematicImage({ src, alt, className }: { src: string | null | u
   const ref = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
   const mobile = useIsMobile();
-  const [ready, setReady] = useState(false);
+  // If index.html already painted this photo from the cache on refresh, keep it exactly as it is:
+  // no dark veil and no zoom animation (which made the photo jump).
+  const [instant] = useState(() => takeInstantHero());
+  const [ready, setReady] = useState(instant);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
   const y = useTransform(scrollYProgress, [0, 1], ['0%', '22%']);
   return (
-    <div ref={ref} className={cn('absolute inset-0 overflow-hidden', className)}>
+    <div ref={ref} data-hero-photo className={cn('absolute inset-0 overflow-hidden', className)}>
       <motion.div style={reduce || mobile ? undefined : { y }} className="absolute inset-0">
-        <div className={cn('h-full w-full', ready && !reduce && 'animate-kenburns')}>
-          {src && <Img src={src} alt={alt} priority className="h-full w-full object-cover" onReady={() => setReady(true)} />}
+        <div className={cn('h-full w-full', ready && !reduce && !instant && 'animate-kenburns')}>
+          {src && <Img src={src} alt={alt} priority className="h-full w-full object-cover" onReady={() => {
+                setReady(true);
+                rememberHeroImage(ref.current?.querySelector('img')?.currentSrc, ref.current?.offsetHeight);
+                releaseInstantHero();
+              }}
+            />}
         </div>
       </motion.div>
       {/* Veil lifts as the image arrives, so it never pops in. */}
-      <div aria-hidden className={cn('pointer-events-none absolute inset-0 bg-deep transition-opacity duration-[1.2s] ease-out', ready || !src ? 'opacity-0' : 'opacity-100')} />
+      <div aria-hidden className={cn('pointer-events-none absolute inset-0 bg-deep transition-opacity duration-300 ease-out', ready || !src ? 'opacity-0' : 'opacity-100')} />
     </div>
   );
 }

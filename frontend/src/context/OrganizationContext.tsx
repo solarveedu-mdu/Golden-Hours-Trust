@@ -38,7 +38,9 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
 export const useOrganization = () => useContext(OrganizationContext);
 
 /** Shown only until the organisation details have loaded. */
-export const DEFAULT_SITE_NAME = 'Golden Heart Trust';
+export const DEFAULT_SITE_NAME = 'Golden Hours Trust';
+/** Placeholder written into built-in texts (SEO descriptions, fallbacks); replaced with the real name at runtime. */
+export const TEMPLATE_SITE_NAME = 'Golden Heart Trust';
 
 /** The website / organisation name, as set in Admin → About Us & Organisation → Organisation name. */
 export function useSiteName() {

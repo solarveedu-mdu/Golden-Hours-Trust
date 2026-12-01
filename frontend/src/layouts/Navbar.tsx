@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpRight, BarChart3, ChevronDown, FolderKanban, HandHeart, Heart, HeartHandshake, Mail, Menu, Phone, X } from 'lucide-react';
@@ -284,12 +284,20 @@ export function Navbar() {
   // Publish the header height (top bar + menu row, measured at the top of the page) as --header-h,
   // so heroes and pages always start below it — on every screen size.
   const headerRef = useRef<HTMLElement>(null);
-  useEffect(() => {
+  // Layout effect: measured before the first paint, so the page never starts too short and then grows.
+  useLayoutEffect(() => {
     const el = headerRef.current;
     if (!el) return;
     const update = () => {
       if (window.scrollY > 40) return; // collapsed state while scrolling — keep the full height
-      document.documentElement.style.setProperty('--header-h', `${Math.ceil(el.getBoundingClientRect().height)}px`);
+      const h = `${Math.ceil(el.getBoundingClientRect().height)}px`;
+      document.documentElement.style.setProperty('--header-h', h);
+      try {
+        // index.html applies this on the next refresh, before any JavaScript runs.
+        localStorage.setItem(`ght:header-h:${window.innerWidth}`, h);
+      } catch {
+        /* ignore */
+      }
     };
     update();
     const ro = new ResizeObserver(update);
@@ -304,9 +312,6 @@ export function Navbar() {
       </a>
       <motion.header
         ref={headerRef}
-        initial={{ y: -100, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1], delay: 0.1 }}
         className={cn(
           'fixed inset-x-0 top-0 z-50 transition-[background-color,box-shadow] duration-500',
           solid ? 'bg-ivory/90 shadow-[0_1px_0_rgb(18_59_42/0.08),0_10px_30px_-15px_rgb(10_36_26/0.25)] backdrop-blur-xl' : 'bg-transparent',

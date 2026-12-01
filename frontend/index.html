@@ -8,19 +8,141 @@
     <link rel="apple-touch-icon" href="/favicon.svg" />
 
     <!-- Default metadata; each page overrides title/description/canonical/OG at runtime. -->
-    <title>Golden Heart Trust, Madurai — Together, We Can Make a Difference</title>
-    <meta name="description" content="Golden Heart Trust is a Madurai-based non-profit organisation working with communities across Madurai on education, healthcare, food security, women's empowerment, child welfare and the environment." />
-    <meta property="og:site_name" content="Golden Heart Trust" />
+    <title>Golden Hours Trust, Madurai — Together, We Can Make a Difference</title>
+    <meta name="description" content="Golden Hours Trust is a Madurai-based non-profit organisation working with communities across Madurai on education, healthcare, food security, women's empowerment, child welfare and the environment." />
+    <meta property="og:site_name" content="Golden Hours Trust" />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="/og-image.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
 
     <link rel="preconnect" href="https://images.unsplash.com" />
+    <style>
+      html, body { margin: 0; background: #faf8f2; }
+    </style>
+    <!--
+      Instant hero photo — no white or green screen while the site loads.
+      Shows this page's hero photo the moment the HTML arrives (before any JavaScript):
+        1. the exact photo shown last time (already in the browser cache) — saved by rememberHeroImage()
+        2. otherwise the CMS photo from the last visit, 3. otherwise the page's built-in photo.
+      It stays on top of the hero until the page's own photo is drawn, then fades away
+      (releaseInstantHero() in src/utils). Admin pages are skipped.
+    -->
+    <script>
+      (function () {
+        try {
+          var path = location.pathname.replace(/\/+$/, '') || '/';
+          if (path.indexOf('/admin') === 0) return;
+          var W = window.innerWidth;
+          var hh = localStorage.getItem('ght:header-h:' + W);
+          if (hh) document.documentElement.style.setProperty('--header-h', hh);
+
+          var unsplash = function (id) {
+            return 'https://images.unsplash.com/photo-' + id + '?auto=format&fit=crop&q=75&w=' + (W <= 640 ? 900 : 1920);
+          };
+          var sized = function (src) {
+            if (src.indexOf('images.unsplash.com') !== -1) return src.replace(/([?&])w=\d+/, '$1w=' + (W <= 640 ? 900 : 1920));
+            if (src.indexOf('res.cloudinary.com') !== -1 && src.indexOf('/upload/') !== -1) return src.replace('/upload/', '/upload/f_auto,q_auto,c_limit,w_' + (W <= 640 ? 900 : 1920) + '/');
+            return src;
+          };
+          // Page -> [CMS page key, built-in photo]  (keep in sync with src/assets/images.ts)
+          var PAGES = {
+            '/': ['home', '1488521787991-ed7bbaae773c'],
+            '/about': ['about', '1531206715517-5c0ba140b2b8'],
+            '/causes': ['causes', '1497486751825-1233686d5d80'],
+            '/projects': ['projects', '1593113598332-cd288d649433'],
+            '/impact': ['impact', '1509099836639-18ba1795216d'],
+            '/gallery': ['gallery', '1517486808906-6ca8b3f04846'],
+            '/events': ['events', '1540575467063-178a50c2df87'],
+            '/contact': ['contact', '1584515933487-779824d29309'],
+            '/donate': ['donate', '1532629345422-7515f3d16bb6'],
+            '/volunteer': ['volunteer', '1559027615-cd4628902d4a'],
+            '/privacy-policy': [null, '1527525443983-6e60c75fff46'],
+            '/terms': [null, '1527525443983-6e60c75fff46']
+          };
+
+          var url = null, height = null;
+          // 1) Exact photo + size from the last visit.
+          var raw = localStorage.getItem('ght:hero:' + path);
+          if (raw) {
+            var saved;
+            try { saved = JSON.parse(raw); } catch (e) { saved = { u: raw }; }
+            if (typeof saved === 'string') saved = { u: saved };
+            if (saved && saved.u) {
+              url = saved.u;
+              if (saved.h && saved.w === W) height = saved.h + 'px';
+            }
+          }
+          var page = PAGES[path];
+          // 2) CMS photo cached from the last visit.
+          if (!url && page && page[0]) {
+            try {
+              var cms = JSON.parse(localStorage.getItem('ght:api:page:' + page[0] + ':live') || 'null');
+              var sections = (cms && cms.value && cms.value.sections) || [];
+              for (var i = 0; i < sections.length; i++) {
+                var s = sections[i];
+                if (s && s.image && (page[0] === 'home' ? s.key.indexOf('slide-') === 0 : s.key === 'hero')) { url = sized(s.image); break; }
+              }
+            } catch (e) {}
+          }
+          // 3) The page's built-in photo.
+          if (!url && page) url = unsplash(page[1]);
+          if (!url || (url.indexOf('https://') !== 0 && url.charAt(0) !== '/')) return;
+
+          window.__ghtHero = url;
+          var link = document.createElement('link');
+          link.rel = 'preload';
+          link.as = 'image';
+          link.href = url;
+          link.setAttribute('fetchpriority', 'high');
+          document.head.appendChild(link);
+
+          var home = path === '/';
+          if (!height) height = home ? '100svh' : W < 640 ? '75svh' : '68vh';
+          var el = document.createElement('div');
+          el.id = 'ght-instant-hero';
+          el.setAttribute('aria-hidden', 'true');
+          var pos = home && W >= 768 ? '50% 35%' : 'center';
+          el.style.cssText =
+            'position:absolute;top:0;left:0;width:100%;z-index:40;pointer-events:none;overflow:hidden;transition:opacity .35s ease;' +
+            'height:' + height + ';background:#0A241A;';
+          // Tiny blurred preview (a few KB, arrives almost at once) under the full photo,
+          // so even a first visit shows the photo softly instead of a plain colour.
+          var tiny = null;
+          if (url.indexOf('images.unsplash.com') !== -1) tiny = url.replace(/([?&])w=\d+/, '$1w=48').replace(/([?&])q=\d+/, '$1q=40');
+          else if (url.indexOf('res.cloudinary.com') !== -1 && url.indexOf('/upload/') !== -1) tiny = url.replace(/\/upload\/[^/]*w_\d+[^/]*\//, '/upload/').replace('/upload/', '/upload/f_auto,q_30,w_48/');
+          if (tiny && tiny !== url) {
+            new Image().src = tiny; // start downloading now, not when styles are applied
+            var blur = document.createElement('div');
+            blur.style.cssText = 'position:absolute;inset:-24px;background:' + pos + '/cover no-repeat;filter:blur(18px);';
+            blur.style.backgroundImage = 'url("' + tiny.replace(/"/g, '%22') + '")';
+            el.appendChild(blur);
+          }
+          var full = document.createElement('div');
+          full.style.cssText = 'position:absolute;inset:0;background:' + pos + '/cover no-repeat;';
+          full.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
+          el.appendChild(full);
+          // The sharp photo paints the moment it is available (at once when cached); until then the
+          // blurred preview shows through. data-photo marks when it has arrived.
+          var probe = new Image();
+          probe.onload = function () { el.setAttribute('data-photo', 'ready'); };
+          probe.src = url;
+          var veil = document.createElement('div');
+          veil.style.cssText = home
+            ? 'position:absolute;inset:0;background:linear-gradient(to right,rgba(10,36,26,.85),rgba(10,36,26,.35))'
+            : 'position:absolute;inset:0;background:linear-gradient(to top,#0A241A,rgba(10,36,26,.7),rgba(10,36,26,.3))';
+          el.appendChild(veil);
+          // Runs in <head> before the stylesheet (never blocked by it), so attach to <html>.
+          document.documentElement.appendChild(el);
+          // Safety net: never stay longer than 6 s.
+          setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 6000);
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <noscript>
       <div style="padding:24px;font-family:sans-serif;background:#FAF8F2;color:#123B2A">
-        Golden Heart Trust — please enable JavaScript to view this website.
+        Golden Hours Trust — please enable JavaScript to view this website.
       </div>
     </noscript>
     <div id="root"></div>

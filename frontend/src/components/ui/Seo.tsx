@@ -1,6 +1,6 @@
 import { useLocation } from 'react-router-dom';
 import { SITE_URL } from '@/utils';
-import { DEFAULT_SITE_NAME, useOrganization } from '@/context/OrganizationContext';
+import { DEFAULT_SITE_NAME, TEMPLATE_SITE_NAME, useOrganization } from '@/context/OrganizationContext';
 
 interface SeoProps {
   title: string;
@@ -30,7 +30,7 @@ export function Seo({ title, description, image = '/og-image.jpg', type = 'websi
     noindex = noindex || override.noindex;
   }
   // Page defaults are written with the default name; show the admin-set name instead.
-  const rename = (s: string) => (SITE_NAME === DEFAULT_SITE_NAME ? s : s.split(DEFAULT_SITE_NAME).join(SITE_NAME));
+  const rename = (s: string) => s.split(TEMPLATE_SITE_NAME).join(SITE_NAME);
   title = rename(title);
   description = rename(description);
   if (jsonLd) jsonLd = JSON.parse(rename(JSON.stringify(jsonLd))) as object | object[];
