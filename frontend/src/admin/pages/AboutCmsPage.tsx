@@ -57,6 +57,7 @@ export default function AboutCmsPage() {
   const { register, control, handleSubmit, reset, setError, formState } = methods;
   const values = useFieldArray({ control, name: 'coreValues' });
   const timeline = useFieldArray({ control, name: 'timeline' });
+  const topBarItems = useFieldArray({ control, name: 'topBar.items' });
   const [formError, setFormError] = useState<string | null>(null);
   const { refresh: refreshSite } = useOrganization();
   const settings = useQuery({ queryKey: ['settings'], queryFn: () => adminApi.get<Record<string, any>>('/settings') });
@@ -66,14 +67,14 @@ export default function AboutCmsPage() {
   }, [settings.data]);
 
   useEffect(() => {
-    if (data) reset({ ...data, logoUrl: data.logoUrl ?? null, foundedYear: data.foundedYear ?? '', latitude: data.latitude ?? '', longitude: data.longitude ?? '', socialLinks: { facebook: '', instagram: '', x: '', youtube: '', linkedin: '', ...data.socialLinks } });
+    if (data) reset({ ...data, logoUrl: data.logoUrl ?? null, foundedYear: data.foundedYear ?? '', latitude: data.latitude ?? '', longitude: data.longitude ?? '', socialLinks: { facebook: '', instagram: '', x: '', youtube: '', linkedin: '', ...data.socialLinks }, topBar: { enabled: false, text: '', items: [], ...data.topBar } });
   }, [data, reset]);
 
   const onSubmit = handleSubmit(async (v) => {
     setFormError(null);
     try {
       const nulls = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x === '' ? null : x]));
-      await adminApi.put('/organization', { ...nulls, socialLinks: v.socialLinks });
+      await adminApi.put('/organization', { ...nulls, socialLinks: v.socialLinks, topBar: v.topBar });
       if ((settings.data?.branding?.showNameWithLogo !== false) !== showName) {
         await adminApi.put('/settings/branding', { showNameWithLogo: showName });
         void qc.invalidateQueries({ queryKey: ['settings'] });
@@ -151,6 +152,38 @@ export default function AboutCmsPage() {
                 <Switch checked={showName} onChange={setShowName} label="Show name next to logo" />
               </div>
               <p className="text-xs text-muted">Used in the website header, footer, mobile menu, admin panel, sign-in page and browser tab.</p>
+            </div>
+          </div>
+        </Card>
+
+        <Card
+          title="Top bar (above the menu)"
+          className="xl:col-span-2"
+          action={<Btn type="button" size="sm" variant="outline" onClick={() => topBarItems.append({ label: '', value: '' })}><Plus className="h-4 w-4" /> Add number</Btn>}
+        >
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-forest/10 px-4 py-3">
+              <div>
+                <p className="text-sm font-semibold text-forest">Show top bar</p>
+                <p className="text-xs text-muted">The red strip at the very top of every page (certification + Darpan / 80G / CSR numbers).</p>
+              </div>
+              <Controller control={control} name="topBar.enabled" render={({ field }) => <Switch checked={!!field.value} onChange={field.onChange} label="Show top bar" />} />
+            </div>
+            <F name="topBar.text" label="Certification text" hint='e.g. "An ISO 9001 : 2015 Certified Organization" — an ISO badge is shown when the text mentions ISO' />
+            <div>
+              <p className="mb-1.5 text-sm font-semibold text-forest">Registration numbers</p>
+              <ul className="space-y-3">
+                {topBarItems.fields.map((f, i) => (
+                  <li key={f.id} className="grid grid-cols-1 gap-2 rounded-xl bg-ivory p-3 sm:grid-cols-[1fr_2fr_auto]">
+                    <input aria-label={`Number ${i + 1} label`} placeholder="Label (e.g. Darpan ID)" className={input} {...register(`topBar.items.${i}.label`)} />
+                    <input aria-label={`Number ${i + 1} value`} placeholder="Number (e.g. TN/2021/0290618)" className={input} {...register(`topBar.items.${i}.value`)} />
+                    <button type="button" onClick={() => topBarItems.remove(i)} className="grid h-11 w-11 place-items-center rounded-xl text-red-600 hover:bg-red-50" aria-label={`Remove number ${i + 1}`}>
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {!topBarItems.fields.length && <p className="text-xs text-muted">No numbers yet — click “Add number”.</p>}
             </div>
           </div>
         </Card>

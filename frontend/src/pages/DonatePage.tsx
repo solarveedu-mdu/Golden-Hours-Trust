@@ -176,12 +176,12 @@ export default function DonatePage() {
 
   return (
     <>
-      <Seo title="Donate" description="Make a secure online donation to Golden Heart Trust and support education, healthcare, food security and more." />
+      <Seo title="Donate" description="Make a secure online donation to Golden Heart Trust, Madurai, and support education, healthcare, food security and more across Madurai." />
       <PageHero
         cms="donate"
         eyebrow="Donate"
         title="Your kindness, multiplied."
-        description="Your donation helps us reach more families with education, healthcare, nutrition and hope."
+        description="Your donation helps us reach more families across Madurai with education, healthcare, nutrition and hope."
         image={DONATE_IMAGE}
         imageAlt="Hands holding coins and a note that says make a change"
         crumbs={[{ label: 'Donate' }]}

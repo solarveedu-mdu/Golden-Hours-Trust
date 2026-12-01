@@ -78,5 +78,17 @@ export function serializeOrganization(org: Org) {
     },
     socialLinks: parseJson<Record<string, string>>(org.socialLinks, {}),
     logoUrl: org.logoUrl,
+    topBar: publicTopBar(org.topBar),
   };
+}
+
+type TopBar = { enabled: boolean; text: string; items: { label: string; value: string }[] };
+
+/** Top certification strip — null when switched off or empty, so the website hides it. */
+function publicTopBar(raw: string | null): Omit<TopBar, 'enabled'> | null {
+  const bar = parseJson<TopBar | null>(raw, null);
+  if (!bar?.enabled) return null;
+  const items = (bar.items ?? []).filter((i) => i?.label && i?.value);
+  const text = bar.text?.trim() ?? '';
+  return text || items.length ? { text, items } : null;
 }

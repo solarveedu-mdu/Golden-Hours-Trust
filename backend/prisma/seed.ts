@@ -106,6 +106,15 @@ const ORGANIZATION = {
   postalCode: null,
   socialLinks: j({}),
   logoUrl: null,
+  topBar: j({
+    enabled: true,
+    text: 'An ISO 9001 : 2015 Certified Organization',
+    items: [
+      { label: 'Darpan ID', value: 'TN/2021/0290618' },
+      { label: '80G', value: 'AAATF8369HF20221' },
+      { label: 'CSR', value: 'CSR00055360' },
+    ],
+  }),
 };
 
 const CAUSES = [
@@ -406,16 +415,21 @@ async function main() {
   // Organisation (single row, id = 1)
   const org = await prisma.organization.upsert({ where: { id: 1 }, update: ORGANIZATION, create: { id: 1, ...ORGANIZATION } });
 
-  // Team — placeholders only (no invented names)
+  // Team — Founder & Chairman and Managing Trustee (same as database/team_members.sql).
+  // Existing names are skipped, so admin edits and uploaded photos are never overwritten.
   await prisma.teamMember.deleteMany({ where: { isPlaceholder: true } });
-  await prisma.teamMember.createMany({
-    data: [
-      { organizationId: org.id, name: 'Founder', role: 'Founder & Managing Trustee', bio: 'Placeholder — add the founder’s name, photo and introduction.', isFounder: true, isPlaceholder: true, sortOrder: 0 },
-      { organizationId: org.id, name: 'Trustee', role: 'Trustee', bio: 'Placeholder — add team member details.', isPlaceholder: true, sortOrder: 1 },
-      { organizationId: org.id, name: 'Programme Lead', role: 'Programmes', bio: 'Placeholder — add team member details.', isPlaceholder: true, sortOrder: 2 },
-      { organizationId: org.id, name: 'Volunteer Coordinator', role: 'Volunteers & Community', bio: 'Placeholder — add team member details.', isPlaceholder: true, sortOrder: 3 },
-    ],
+  const existingNames = new Set((await prisma.teamMember.findMany({ select: { name: true } })).map((m) => m.name));
+  const person = (section: 'LEADERSHIP' | 'BOARD' | 'TRAINER' | 'COORDINATOR', name: string, role: string, sortOrder: number, bio: string | null = null, isFounder = false) => ({
+    organizationId: org.id, section, name, role, bio, isFounder, sortOrder,
   });
+  const TEAM = [
+    person('LEADERSHIP', 'Dr T K Saravanan', 'Founder & Chairman', 1,
+      'A Revolutionary person made a mark essaying roles of a Life saver, Trainer, Writer, Blogger, Professional Speaker, who has worked earnestly for several social organizations.\nBorn in the soil of Western Ghats, Native Coimbatorian. Coming from a very modest family background he rose to be the epitome of excellence with out of the box thinking, leaving his footprints on sands of time and becoming an inspiration to thousands.',
+      true),
+    person('LEADERSHIP', 'L. Moulidharan', 'Managing Trustee', 2,
+      'Self Driven Young Safety officer from Coimbatore who is constantly involved in Emergency Rescue operations not just limited to company boundaries but beyond into the society, a philanthropist who inspires every being to be the First responder that saves lives.'),
+  ];
+  await prisma.teamMember.createMany({ data: TEAM.filter((m) => !existingNames.has(m.name)) });
 
   // Causes
   const causeIds = new Map<string, number>();

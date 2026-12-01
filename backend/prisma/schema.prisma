@@ -21,6 +21,13 @@ datasource db {
 
 // ─────────────────────────────── Enums ───────────────────────────────
 
+enum TeamSection {
+  LEADERSHIP
+  BOARD
+  TRAINER
+  COORDINATOR
+}
+
 enum ProjectStatus {
   UPCOMING
   ACTIVE
@@ -129,6 +136,8 @@ model Organization {
   /// JSON: { facebook?, instagram?, x?, youtube?, linkedin? }
   socialLinks          String?  @db.Text
   logoUrl              String?  @db.VarChar(500)
+  /// JSON: { enabled, text, items: [{ label, value }] } — red certification strip above the navbar.
+  topBar               String?  @db.Text
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
@@ -143,6 +152,12 @@ model TeamMember {
   bio            String?      @db.Text
   photoUrl       String?      @db.VarChar(500)
   isFounder      Boolean      @default(false)
+  /// Which group on the About page: The Team / Board of Directors / Trainers / District Coordinators.
+  section        TeamSection  @default(LEADERSHIP)
+  instagramUrl   String?      @db.VarChar(300)
+  linkedinUrl    String?      @db.VarChar(300)
+  facebookUrl    String?      @db.VarChar(300)
+  xUrl           String?      @db.VarChar(300)
   /// True while real details have not yet been supplied.
   isPlaceholder  Boolean      @default(false)
   sortOrder      Int          @default(0)
@@ -152,6 +167,7 @@ model TeamMember {
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, isPublished, sortOrder])
+  @@index([section, sortOrder])
 }
 
 model SiteSetting {

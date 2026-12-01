@@ -81,12 +81,12 @@ export default function VolunteerPage() {
 
   return (
     <>
-      <Seo title="Become a Volunteer" description="Volunteer with Golden Heart Trust. Share your time and skills in education, healthcare, food distribution, environment and community programmes." />
+      <Seo title="Become a Volunteer" description="Volunteer with Golden Heart Trust in Madurai. Share your time and skills in education, healthcare, food distribution, environment and community programmes." />
       <PageHero
         cms="volunteer"
         eyebrow="Volunteer"
         title="Be the Reason Someone Smiles Today."
-        description="Your time and skills can change lives. Join our volunteer family — we will find the role that fits you."
+        description="Your time and skills can change lives in Madurai. Join our volunteer family — we will find the role that fits you."
         image={VOLUNTEER_IMAGE}
         imageAlt="A volunteer wearing a volunteer t-shirt at an event"
         crumbs={[{ label: 'Become a Volunteer' }]}

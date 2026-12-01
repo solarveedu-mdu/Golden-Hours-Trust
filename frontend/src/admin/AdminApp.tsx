@@ -6,13 +6,15 @@ import { AuthProvider, useAuth } from './auth';
 import { AdminLayout } from './AdminLayout';
 import { ConfirmProvider, Shimmer, ToastProvider } from './components/ui';
 import { ResourcePage } from './pages/ResourcePage';
-import { adminUsersDef, causesDef, eventsDef, galleryDef, projectsDef, seoDef, storiesDef, teamDef, testimonialsDef } from './resources';
+import { EventsShowcaseCard } from './components/EventsShowcaseCard';
+import { adminUsersDef, causesDef, eventsDef, galleryDef, projectsDef, seoDef, storiesDef, testimonialsDef } from './resources';
 import { useSiteName } from '@/context/OrganizationContext';
 
 // Every admin screen is its own chunk — the public website never downloads admin code.
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const AboutCmsPage = lazy(() => import('./pages/AboutCmsPage'));
+const TeamAdminPage = lazy(() => import('./pages/TeamAdminPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const CmsOverviewPage = lazy(() => import('./pages/CmsPages').then((m) => ({ default: m.CmsOverviewPage })));
@@ -52,6 +54,7 @@ function EventsAdmin() {
   const [ev, setEv] = useState<{ id: number; title: string } | null>(null);
   return (
     <>
+      <EventsShowcaseCard />
       <ResourcePage
         def={{
           ...eventsDef,
@@ -98,7 +101,7 @@ export default function AdminApp() {
                   <Route path="gallery" element={<ResourcePage key="gallery" def={galleryDef} />} />
                   <Route path="testimonials" element={<ResourcePage key="testimonials" def={testimonialsDef} />} />
                   <Route path="success-stories" element={<ResourcePage key="stories" def={storiesDef} />} />
-                  <Route path="team" element={<ResourcePage key="team" def={teamDef} />} />
+                  <Route path="team" element={<TeamAdminPage />} />
                   <Route path="seo" element={<ResourcePage key="seo" def={seoDef} />} />
                   <Route path="donations" element={<DonationsPage />} />
                   <Route path="donors" element={<DonorsPage />} />

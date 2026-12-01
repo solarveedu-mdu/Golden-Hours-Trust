@@ -53,6 +53,8 @@ export async function getOrganizationHandler(_req: Request, res: Response) {
         photoUrl: m.photoUrl,
         isFounder: m.isFounder,
         isPlaceholder: m.isPlaceholder,
+        section: m.section,
+        socialLinks: { instagram: m.instagramUrl, linkedin: m.linkedinUrl, facebook: m.facebookUrl, x: m.xUrl },
       })),
       settings: {
         ...Object.fromEntries(settings.map((s) => [s.key, publicSetting(s.key, parseJson<unknown>(s.value, s.value))])),

@@ -25,12 +25,12 @@ export default function GalleryPage() {
 
   return (
     <>
-      <Seo title="Gallery" description="Photos and videos from Golden Heart Trust's programmes, events and volunteer activities." />
+      <Seo title="Gallery" description="Photos and videos from Golden Heart Trust's programmes, events and volunteer activities across Madurai." />
       <PageHero
         cms="gallery"
         eyebrow="Gallery"
         title="Moments of hope, captured."
-        description="A glimpse into our programmes, events and the people who make them possible."
+        description="A glimpse into our programmes and events across Madurai, and the people who make them possible."
         image={GALLERY_HERO}
         imageAlt="A group of young people sitting together"
         crumbs={[{ label: 'Gallery' }]}

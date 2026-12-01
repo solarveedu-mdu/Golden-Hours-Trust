@@ -185,3 +185,15 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * Top padding that always clears the fixed header (top bar + menu row).
+ * --header-h is measured live by the Navbar, so content never slides under the logo
+ * — even when the certification bar wraps to two lines on phones.
+ */
+@utility pt-header {
+  padding-top: max(9rem, calc(var(--header-h, 6rem) + 2.5rem));
+}
+@utility pt-header-hero {
+  padding-top: max(8rem, 20svh, calc(var(--header-h, 6rem) + 2.5rem));
+}

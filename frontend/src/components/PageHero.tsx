@@ -48,7 +48,7 @@ export function PageHero({
       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-deep via-deep/70 to-deep/30" aria-hidden />
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-deep/70 to-transparent" aria-hidden />
 
-      <motion.div style={{ opacity }} className="container-page pb-14 pt-36 sm:pb-20">
+      <motion.div style={{ opacity }} className="container-page pb-14 pt-header sm:pb-20">
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE }}>
           <Breadcrumbs items={crumbs} />
         </motion.div>

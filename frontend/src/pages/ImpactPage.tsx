@@ -57,7 +57,7 @@ export default function ImpactPage() {
 
   return (
     <>
-      <Seo title="Our Impact" description="How Golden Heart Trust's work is changing lives across education, healthcare, food distribution, women's empowerment and the environment." />
+      <Seo title="Our Impact" description="How Golden Heart Trust's work is changing lives in Madurai across education, healthcare, food distribution, women's empowerment and the environment." />
       <PageHero
         cms="impact"
         eyebrow="Our Impact"

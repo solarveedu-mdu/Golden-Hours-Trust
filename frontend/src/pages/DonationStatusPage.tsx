@@ -16,7 +16,7 @@ const MAX_POLLS = 15; // ~1 minute of automatic re-checks
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <section className="relative min-h-screen overflow-hidden bg-gradient-to-b from-forest via-forest to-ivory pb-24 pt-36">
+    <section className="relative min-h-screen overflow-hidden bg-gradient-to-b from-forest via-forest to-ivory pb-24 pt-header">
       <div className="grain absolute inset-0" aria-hidden />
       <div className="container-page relative max-w-3xl">{children}</div>
     </section>

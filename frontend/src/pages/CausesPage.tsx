@@ -44,13 +44,13 @@ export default function CausesPage() {
     <>
       <Seo
         title="Our Causes"
-        description="Explore the causes Golden Heart Trust supports — education, healthcare, food distribution, women's empowerment, child welfare, environmental protection and community development."
+        description="Explore the causes Golden Heart Trust supports across Madurai — education, healthcare, food distribution, women's empowerment, child welfare, environmental protection and community development."
       />
       <PageHero
         cms="causes"
         eyebrow="Our Causes"
         title="Choose a cause close to your heart."
-        description="Each cause is a commitment to people and communities. Learn what we do, why it matters and how you can help."
+        description="Each cause is a commitment to the people and communities of Madurai. Learn what we do, why it matters and how you can help."
         image={CAUSES_HERO}
         imageAlt="Smiling children standing together"
         crumbs={[{ label: 'Our Causes' }]}

@@ -1,6 +1,6 @@
 import { motion, useScroll, useSpring } from 'framer-motion';
 import { useRef } from 'react';
-import { Award, BadgeCheck, Compass, Eye, FileCheck2, Handshake, Heart, Leaf, ShieldCheck, UserRound, Users } from 'lucide-react';
+import { Award, BadgeCheck, Compass, Eye, FileCheck2, Handshake, Heart, Leaf, ShieldCheck, Users } from 'lucide-react';
 import { Seo } from '@/components/ui/Seo';
 import { PageHero } from '@/components/PageHero';
 import { Img } from '@/components/ui/Img';
@@ -8,6 +8,7 @@ import { ImageReveal, ParallaxLayer, Reveal, Stagger, StaggerItem } from '@/comp
 import { Notice, SectionHeading, Skeleton } from '@/components/ui/Elements';
 import { useOrganization, useSiteName } from '@/context/OrganizationContext';
 import { DonationCTA } from '@/sections/CallToActions';
+import { TeamSections } from '@/sections/about/TeamSections';
 import { ABOUT_IMAGE, ABOUT_IMAGE_2, MISSION_IMAGE, VISION_IMAGE } from '@/assets/images';
 
 const VALUE_ICONS = [Heart, ShieldCheck, Users, Handshake, Award, Leaf];
@@ -40,14 +41,12 @@ function Timeline({ items }: { items: { year: string; title: string; description
 export default function AboutPage() {
   const { org, loading } = useOrganization();
   const siteName = useSiteName();
-  const founder = org?.team.find((m) => m.isFounder);
-  const team = org?.team.filter((m) => !m.isFounder) ?? [];
 
   return (
     <>
       <Seo
         title="About Us"
-        description="Learn about Golden Heart Trust — our story, mission, vision, core values and the people working to build stronger, more compassionate communities."
+        description="Learn about Golden Heart Trust, Madurai — our story, mission, vision, core values and the people working to build stronger, more compassionate communities across Madurai."
       />
       <PageHero
         cms="about"
@@ -138,47 +137,8 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* Founder & team (only real, published members) */}
-      {(org?.team.length ?? 0) > 0 && (
-      <section className="section">
-        <div className="container-page">
-          <SectionHeading eyebrow="Our People" title="The hearts behind the work" />
-          {founder && (
-            <Reveal className="mt-16">
-              <article className="card grid overflow-hidden md:grid-cols-[1fr_1.5fr]">
-                <div className="group relative grid min-h-72 place-items-center overflow-hidden bg-forest">
-                  {founder.photoUrl ? (
-                    <Img src={founder.photoUrl} alt={founder.name} variant="about" className="img-zoom absolute inset-0 h-full w-full object-cover" />
-                  ) : (
-                    <UserRound className="h-24 w-24 text-gold/60" aria-hidden />
-                  )}
-                </div>
-                <div className="p-8 sm:p-12">
-                  <span className="eyebrow">Founder introduction</span>
-                  <h3 className="mt-4 text-4xl font-semibold">{founder.name}</h3>
-                  <p className="mt-1 font-semibold text-gold-deep">{founder.role}</p>
-                  <p className="mt-5 leading-relaxed text-muted">{founder.bio}</p>
-                </div>
-              </article>
-            </Reveal>
-          )}
-          {team.length > 0 && (
-            <Stagger className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {team.map((m) => (
-                <StaggerItem key={m.id} className="card card-lift group p-8 text-center">
-                  <div className="mx-auto grid h-28 w-28 place-items-center overflow-hidden rounded-full bg-cream ring-4 ring-white">
-                    {m.photoUrl ? <Img src={m.photoUrl} alt={m.name} width={300} variant="team" className="img-zoom h-full w-full object-cover" /> : <UserRound className="h-12 w-12 text-gold-deep" aria-hidden />}
-                  </div>
-                  <h3 className="mt-6 text-2xl font-semibold">{m.name}</h3>
-                  <p className="text-sm font-semibold text-gold-deep">{m.role}</p>
-                  {m.bio && <p className="mt-3 text-sm text-muted">{m.bio}</p>}
-                </StaggerItem>
-              ))}
-            </Stagger>
-          )}
-        </div>
-      </section>
-      )}
+      {/* People: The Team, Board of Directors, Trainers, District Coordinators (Admin → Team) */}
+      {org && <TeamSections team={org.team} />}
 
       {/* Timeline */}
       {(org?.timeline.length ?? 0) > 0 && (

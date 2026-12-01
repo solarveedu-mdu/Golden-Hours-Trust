@@ -36,6 +36,7 @@ CREATE TABLE `Organization` (
     `longitude` DECIMAL(10, 7) NULL,
     `socialLinks` TEXT NULL,
     `logoUrl` VARCHAR(500) NULL,
+    `topBar` TEXT NULL,
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `updatedAt` DATETIME(3) NOT NULL,
 
@@ -51,6 +52,11 @@ CREATE TABLE `TeamMember` (
     `bio` TEXT NULL,
     `photoUrl` VARCHAR(500) NULL,
     `isFounder` BOOLEAN NOT NULL DEFAULT false,
+    `section` ENUM('LEADERSHIP', 'BOARD', 'TRAINER', 'COORDINATOR') NOT NULL DEFAULT 'LEADERSHIP',
+    `instagramUrl` VARCHAR(300) NULL,
+    `linkedinUrl` VARCHAR(300) NULL,
+    `facebookUrl` VARCHAR(300) NULL,
+    `xUrl` VARCHAR(300) NULL,
     `isPlaceholder` BOOLEAN NOT NULL DEFAULT false,
     `sortOrder` INTEGER NOT NULL DEFAULT 0,
     `isPublished` BOOLEAN NOT NULL DEFAULT true,
@@ -58,6 +64,7 @@ CREATE TABLE `TeamMember` (
     `updatedAt` DATETIME(3) NOT NULL,
 
     INDEX `TeamMember_organizationId_isPublished_sortOrder_idx`(`organizationId`, `isPublished`, `sortOrder`),
+    INDEX `TeamMember_section_sortOrder_idx`(`section`, `sortOrder`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
@@ -525,3 +532,4 @@ ALTER TABLE `PaymentAuditLog` ADD CONSTRAINT `PaymentAuditLog_donationId_fkey` F
 
 -- AddForeignKey
 ALTER TABLE `AdminSession` ADD CONSTRAINT `AdminSession_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `AdminUser`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+

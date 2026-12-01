@@ -22,7 +22,7 @@ interface Slide {
 const FALLBACK: Slide[] = [
   {
     title: 'Together, We Can Make a Difference.',
-    subtitle: 'Every act of kindness creates a better future. Join Golden Heart Trust in building stronger communities and transforming lives.',
+    subtitle: 'Every act of kindness creates a better future. Join Golden Heart Trust in building stronger communities across Madurai and transforming lives.',
     eyebrow: 'Golden Heart Trust',
     image: HERO_IMAGE,
   },
@@ -220,7 +220,7 @@ export function Hero({ slides: cmsSlides, cta }: { slides?: PageSectionContent[]
         transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
       />
 
-      <motion.div style={{ y: contentY, opacity: fade }} className="container-page relative pb-36 pt-[max(8rem,20svh)]">
+      <motion.div style={{ y: contentY, opacity: fade }} className="container-page relative pb-36 pt-header-hero">
         <div className="max-w-4xl" aria-live={playing ? 'off' : 'polite'}>
           <AnimatePresence mode="wait">
             <motion.div key={i} exit={{ opacity: 0, y: -24, transition: { duration: 0.4 } }}>

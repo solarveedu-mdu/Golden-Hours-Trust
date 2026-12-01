@@ -278,6 +278,18 @@ const orgSchema = z.object({
     .optional()
     .transform((v) => (v === '' ? null : v)),
   socialLinks: z.partialRecord(z.enum(['facebook', 'instagram', 'x', 'youtube', 'linkedin']), z.union([z.url({ protocol: /^https$/ }), z.literal('')])).default({}),
+  // Red certification strip above the navbar (ISO text + Darpan / 80G / CSR numbers).
+  topBar: z
+    .object({
+      enabled: z.boolean(),
+      text: z.string().trim().max(150).default(''),
+      items: z
+        .array(z.object({ label: z.string().trim().max(40), value: z.string().trim().max(80) }))
+        .max(8)
+        .default([])
+        .transform((a) => a.filter((i) => i.label && i.value)),
+    })
+    .default({ enabled: false, text: '', items: [] }),
 });
 
 admin.get('/organization', async (_req, res) => {
@@ -292,6 +304,7 @@ admin.get('/organization', async (_req, res) => {
       coreValues: parseJson(org.coreValues, []),
       timeline: parseJson(org.timeline, []),
       socialLinks: parseJson(org.socialLinks, {}),
+      topBar: parseJson(org.topBar, { enabled: false, text: '', items: [] }),
     },
   });
 });
@@ -309,7 +322,7 @@ admin.put('/organization', async (req, res) => {
   const social = Object.fromEntries(Object.entries(b.socialLinks).filter(([, v]) => v));
   await prisma.organization.update({
     where: { id: org.id },
-    data: { ...b, coreValues: toJson(b.coreValues), timeline: toJson(b.timeline), socialLinks: toJson(social) },
+    data: { ...b, coreValues: toJson(b.coreValues), timeline: toJson(b.timeline), socialLinks: toJson(social), topBar: toJson(b.topBar) },
   });
   clearOrganizationCache();
   res.json({ success: true, message: 'Organisation details saved.' });
@@ -333,6 +346,29 @@ const SETTINGS: Record<string, z.ZodType> = {
     .max(20)
     .transform((a) => [...new Set(a)]),
   branding: z.object({ showNameWithLogo: z.boolean() }),
+  // “Our Events” stacked photo carousel on the Events page.
+  events_showcase: z.object({
+    enabled: z.boolean(),
+    eyebrow: z.string().trim().max(60).default(''),
+    title: z.string().trim().max(80).default(''),
+    /** auto = event cover photos + gallery images; custom = the slides below. */
+    source: z.enum(['auto', 'custom']),
+    slides: z
+      .array(
+        z.object({
+          image: z.string().trim().max(500).refine((v) => /^https:\/\/\S+$/i.test(v) || /^\/uploads\/[\w.-]+$/.test(v), 'Upload a photo'),
+          title: z.string().trim().max(120).default(''),
+          link: z
+            .string()
+            .trim()
+            .max(300)
+            .refine((v) => v === '' || v.startsWith('/') || /^https:\/\/\S+$/i.test(v), 'Use a page path like /events/… or an https:// link')
+            .default(''),
+        }),
+      )
+      .max(30)
+      .default([]),
+  }),
 };
 
 admin.get('/settings', async (_req, res) => {

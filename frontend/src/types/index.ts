@@ -37,6 +37,9 @@ export interface TeamMember {
   photoUrl: string | null;
   isFounder: boolean;
   isPlaceholder: boolean;
+  /** About-page group: The Team / Board of Directors / Trainers / District Coordinators. */
+  section?: 'LEADERSHIP' | 'BOARD' | 'TRAINER' | 'COORDINATOR';
+  socialLinks?: Partial<Record<'instagram' | 'linkedin' | 'facebook' | 'x', string | null>>;
 }
 
 export interface Organization {
@@ -63,6 +66,8 @@ export interface Organization {
   };
   socialLinks: Partial<Record<'facebook' | 'instagram' | 'x' | 'youtube' | 'linkedin', string>>;
   logoUrl: string | null;
+  /** Red certification strip above the navbar; null when switched off in the admin. */
+  topBar?: { text: string; items: { label: string; value: string }[] } | null;
   team: TeamMember[];
   /** Server-enforced donation limits (INR). */
   donationLimits?: { min: number; max: number; currency: string };
@@ -79,6 +84,8 @@ export interface Organization {
     /** Managed in Admin → Settings. */
     donation_purposes?: string[];
     branding?: { showNameWithLogo: boolean };
+    /** “Our Events” carousel — Admin → Events → Our Events showcase. */
+    events_showcase?: EventsShowcase;
     [key: string]: unknown;
   };
 }
@@ -234,4 +241,13 @@ export interface DonationStatusInfo {
 
 export interface SubmissionResult {
   referenceId: string;
+}
+
+export interface EventsShowcase {
+  enabled: boolean;
+  eyebrow: string;
+  title: string;
+  /** auto = event cover photos + gallery images; custom = `slides`. */
+  source: 'auto' | 'custom';
+  slides: { image: string; title: string; link: string }[];
 }

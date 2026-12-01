@@ -289,6 +289,13 @@ export const successStories: ResourceConfig<SuccessStory & { cause?: { title: st
 
 // ───────── Team ─────────
 
+const TEAM_SECTIONS = ['LEADERSHIP', 'BOARD', 'TRAINER', 'COORDINATOR'] as const;
+/** Optional https profile link (Instagram, LinkedIn…). */
+const optSocial = z
+  .union([z.string().trim().max(300).regex(/^https:\/\/\S+$/i, 'Use a full https:// link'), z.literal(''), z.null()])
+  .optional()
+  .transform((v) => (v === '' ? null : v));
+
 export const team: ResourceConfig<TeamMember> = {
   delegate: () => prisma.teamMember,
   schema: z.object({
@@ -297,11 +304,17 @@ export const team: ResourceConfig<TeamMember> = {
     bio: optStr(2000),
     photoUrl: optMedia,
     isFounder: z.boolean().default(false),
+    section: z.enum(TEAM_SECTIONS).default('LEADERSHIP'),
+    instagramUrl: optSocial,
+    linkedinUrl: optSocial,
+    facebookUrl: optSocial,
+    xUrl: optSocial,
     isPlaceholder: z.boolean().default(false),
     sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
     isPublished: z.boolean().default(true),
   }),
   search: (q) => [contains('name')(q), contains('role')(q)],
+  filters: { section: oneOf('section', TEAM_SECTIONS), isPublished: bool('isPublished') },
   sortable: ['sortOrder', 'name', 'createdAt'],
   defaultSort: ['sortOrder', 'asc'],
   allow: { reorder: true },

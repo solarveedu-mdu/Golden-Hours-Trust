@@ -73,12 +73,12 @@ export default function ContactPage() {
 
   return (
     <>
-      <Seo title="Contact Us" description="Get in touch with Golden Heart Trust — questions, partnerships, volunteering or donations. We'd love to hear from you." />
+      <Seo title="Contact Us" description="Get in touch with Golden Heart Trust in Madurai — questions, partnerships, volunteering or donations. We'd love to hear from you." />
       <PageHero
         cms="contact"
         eyebrow="Contact"
         title="We'd love to hear from you."
-        description="Questions, partnerships, ideas or a story to share — reach out and our team will respond as soon as possible."
+        description="Questions, partnerships, ideas or a story to share — visit us in Madurai or reach out and our team will respond as soon as possible."
         image={CONTACT_HERO}
         imageAlt="Two hands held together in support"
         crumbs={[{ label: 'Contact' }]}

@@ -32,6 +32,12 @@ const titleCell = (img: string, sub?: (r: Row) => React.ReactNode): Column<Row> 
 const opts = (items: { id: number; title: string }[]) => items.map((i) => ({ value: String(i.id), label: i.title }));
 const enumOpts = (...v: string[]) => v.map((x) => ({ value: x, label: x.charAt(0) + x.slice(1).toLowerCase().replace(/_/g, ' ') }));
 const publishedFilter = { key: 'isPublished', label: 'Visibility', options: [{ value: 'true', label: 'Published' }, { value: 'false', label: 'Hidden' }] };
+export const TEAM_SECTION_OPTIONS = [
+  { value: 'LEADERSHIP', label: 'The Team (leaders)' },
+  { value: 'BOARD', label: 'Board of Directors' },
+  { value: 'TRAINER', label: 'Trainers' },
+  { value: 'COORDINATOR', label: 'District Coordinators' },
+];
 
 export const ICONS = ['GraduationCap', 'HeartPulse', 'Utensils', 'Sparkles', 'Baby', 'Leaf', 'Users', 'Heart'];
 
@@ -251,24 +257,30 @@ export const teamDef: ResourceDef<Row> = {
   endpoint: '/team',
   title: 'Team',
   singular: 'Team member',
-  description: 'The founder and team shown in “Our People” on the About page. Click a card to set the real name, role, photo and introduction — it appears on the website as soon as you save.',
+  description: 'People on the About page, grouped into The Team, Board of Directors, Trainers and District Coordinators. Choose the section for each person — it appears on the website as soon as you save.',
   defaultSort: { sort: 'sortOrder', order: 'asc' },
   reorderable: true,
   toggle: { field: 'isPublished', label: 'Published' },
+  filters: [{ key: 'section', label: 'Section', options: TEAM_SECTION_OPTIONS }, publishedFilter],
   columns: [
     { key: 'name', header: 'Name', sortKey: 'name', mobile: 'title', cell: (r) => (
       <div className="flex items-center gap-3">{r.photoUrl ? <FadeImg src={imageUrl(r.photoUrl, 120)} alt="" className="h-10 w-10 rounded-full object-cover" /> : <span className="h-10 w-10 rounded-full bg-cream" />}<span className="font-semibold text-forest">{r.name}</span>{r.isPlaceholder && <Pill value="SAMPLE" label="Placeholder" />}</div>
     ) },
     { key: 'role', header: 'Role', mobile: 'subtitle', cell: (r) => r.role },
-    { key: 'founder', header: 'Founder', mobile: 'meta', cell: (r) => (r.isFounder ? 'Yes' : '—') },
+    { key: 'section', header: 'Section', mobile: 'meta', cell: (r) => TEAM_SECTION_OPTIONS.find((o) => o.value === r.section)?.label ?? '—' },
   ],
-  defaults: { isPublished: true, isFounder: false, isPlaceholder: false, sortOrder: 0 },
+  defaults: { isPublished: true, isFounder: false, isPlaceholder: false, sortOrder: 0, section: 'LEADERSHIP' },
   fields: [
-    { name: 'name', label: 'Name', type: 'text', required: true },
-    { name: 'role', label: 'Role', type: 'text', required: true },
-    { name: 'bio', label: 'Short bio', type: 'textarea', rows: 4 },
-    { name: 'photoUrl', label: 'Photo', type: 'image', hint: 'Square photo works best (at least 600×600). Only with the person’s consent.' },
-    { name: 'isFounder', label: 'Founder', type: 'switch' },
+    { name: 'section', label: 'Section on About page', type: 'select', required: true, options: TEAM_SECTION_OPTIONS },
+    { name: 'name', label: 'Name', type: 'text', required: true, placeholder: 'Mr. M. Parthipan' },
+    { name: 'role', label: 'Role / district', type: 'text', required: true, hint: 'e.g. Founder & Chairman, Director, Trainer, or “Trichy District” for coordinators' },
+    { name: 'bio', label: 'Short bio', type: 'textarea', rows: 4, hint: 'Shown only for “The Team” (leaders)' },
+    { name: 'photoUrl', label: 'Photo', type: 'image', hint: 'Portrait (3:4) photo works best, e.g. 900×1200. Only with the person’s consent.' },
+    { name: 'instagramUrl', label: 'Instagram link', type: 'url', placeholder: 'https://instagram.com/…', hint: 'Social links are shown for “The Team” (leaders)' },
+    { name: 'linkedinUrl', label: 'LinkedIn link', type: 'url', placeholder: 'https://linkedin.com/in/…' },
+    { name: 'facebookUrl', label: 'Facebook link', type: 'url', placeholder: 'https://facebook.com/…' },
+    { name: 'xUrl', label: 'X (Twitter) link', type: 'url', placeholder: 'https://x.com/…' },
+    { name: 'isFounder', label: 'Founder (shown first)', type: 'switch' },
     { name: 'isPublished', label: 'Published', type: 'switch' },
     { name: 'sortOrder', label: 'Sort order', type: 'number', min: 0 },
   ],

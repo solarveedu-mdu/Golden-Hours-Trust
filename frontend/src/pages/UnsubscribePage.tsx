@@ -28,7 +28,7 @@ export default function UnsubscribePage() {
   return (
     <>
       <Seo title="Unsubscribe" description="Unsubscribe from the Golden Heart Trust newsletter." noindex />
-      <section className="grid min-h-screen place-items-center bg-gradient-to-b from-forest to-ivory px-5 pb-20 pt-36">
+      <section className="grid min-h-screen place-items-center bg-gradient-to-b from-forest to-ivory px-5 pb-20 pt-header">
         <div className="card w-full max-w-lg p-10 text-center">
           {state === 'done' ? (
             <>

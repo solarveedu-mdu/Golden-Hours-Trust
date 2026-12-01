@@ -36,13 +36,13 @@ export default function ProjectsPage() {
     <>
       <Seo
         title="Our Projects"
-        description="See Golden Heart Trust's active, upcoming and completed projects — where they are, who they serve and how they are progressing."
+        description="See Golden Heart Trust's active, upcoming and completed projects across Madurai — where they are, who they serve and how they are progressing."
       />
       <PageHero
         cms="projects"
         eyebrow="Our Projects"
         title="From intention to impact."
-        description="Every project is planned with the community, delivered with care and reported transparently."
+        description="Every project is planned with Madurai communities, delivered with care and reported transparently."
         image={PROJECTS_HERO}
         imageAlt="Volunteers sorting boxes of supplies"
         crumbs={[{ label: 'Our Projects' }]}

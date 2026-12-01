@@ -81,7 +81,7 @@ export default function HomePage() {
     <HomeContentContext.Provider value={map}>
       <Seo
         title="Golden Heart Trust"
-        description="Golden Heart Trust works alongside communities to expand access to education, healthcare, food security, women's empowerment, child welfare and environmental care. Donate or volunteer today."
+        description="Golden Heart Trust is a Madurai-based NGO working alongside communities across Madurai to expand access to education, healthcare, food security, women's empowerment, child welfare and environmental care. Donate or volunteer today."
       />
       {/* undefined while the CMS is loading; [] (→ default slide) if it failed or has no slides. */}
       <Hero slides={content.loaded ? slides : content.loading ? undefined : NO_SLIDES} cta={map.get('hero')} />
