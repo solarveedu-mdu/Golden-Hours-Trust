@@ -42,6 +42,29 @@ export function peekCache<T>(key: string): T | undefined {
   return (cache.get(key) ?? readStored(key))?.value as T | undefined;
 }
 
+const inflight = new Map<string, Promise<unknown>>();
+
+/**
+ * Fetch a response into the cache ahead of time (e.g. the next page's CMS content when a link is
+ * hovered), so the page renders with its content at once. Fresh cache hits are not refetched.
+ */
+export function prefetchApi<T>(key: string, fetcher: () => Promise<ApiResponse<T>>): Promise<T | undefined> {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < TTL) return Promise.resolve(hit.value as T);
+  const running = inflight.get(key);
+  if (running) return running as Promise<T | undefined>;
+  const p = fetcher()
+    .then((res) => {
+      cache.set(key, { at: Date.now(), value: res.data });
+      writeStored(key, res.data);
+      return res.data;
+    })
+    .catch(() => peekCache<T>(key))
+    .finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+
 interface State<T> {
   data: T | undefined;
   loading: boolean;

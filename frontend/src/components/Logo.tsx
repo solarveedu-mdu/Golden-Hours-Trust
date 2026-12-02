@@ -48,9 +48,12 @@ export function LogoTile({ url, size = 'md', alt = '', onError }: { url: string;
 
 /** The organisation's uploaded logo, or the heart mark when none is set (or the image fails to load). */
 export function LogoMark({ size = 'md' }: { size?: LogoSize }) {
-  const { org } = useOrganization();
+  const { org, loading } = useOrganization();
   const [broken, setBroken] = useState(false);
   const logo = !broken ? org?.logoUrl : null;
+  // First visit, organisation still loading: keep the space empty instead of flashing the heart
+  // mark and then swapping it for the uploaded logo.
+  if (!org && loading) return <span aria-hidden className={cn('block shrink-0', size === 'sm' ? 'h-11 w-9' : size === 'lg' ? 'h-20 w-16' : 'h-12 w-11 sm:h-14')} />;
   if (!logo) return <HeartMark className={size === 'sm' ? 'h-9 w-9 rounded-xl' : size === 'lg' ? 'h-16 w-16 rounded-2xl' : undefined} />;
   return <LogoTile url={logo} size={size} onError={() => setBroken(true)} />;
 }
@@ -66,16 +69,18 @@ export function splitSiteName(name: string) {
  * Whether the name shows next to an uploaded logo is controlled in the admin (Logo & branding).
  */
 export function Logo({ light = false, className, to = '/' }: { light?: boolean; className?: string; to?: string }) {
-  const { org } = useOrganization();
+  const { org, loading } = useOrganization();
   const name = useSiteName();
   const showName = !org?.logoUrl || org.settings.branding?.showNameWithLogo !== false;
   const { main, sub } = splitSiteName(name);
+  // Until the organisation has loaded, hide the default name so it doesn't switch on screen.
+  const pending = !org && loading;
 
   return (
     <Link to={to} className={cn('group inline-flex w-fit shrink-0 items-center gap-3 whitespace-nowrap', className)} aria-label={`${name} home`}>
       <LogoMark />
       {showName && (
-        <span className="leading-none" aria-hidden>
+        <span className={cn('leading-none transition-opacity duration-300', pending && 'opacity-0')} aria-hidden>
           <span className={cn('block font-display text-[1.45rem] font-bold tracking-tight', light ? 'text-white' : 'text-forest')}>{main}</span>
           {sub && <span className={cn('mt-1 block text-[0.62rem] font-bold uppercase tracking-[0.42em]', light ? 'text-gold' : 'text-gold-deep')}>{sub}</span>}
         </span>

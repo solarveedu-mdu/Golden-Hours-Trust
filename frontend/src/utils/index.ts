@@ -98,6 +98,27 @@ export function rememberHeroImage(url: string | undefined | null, height?: numbe
   }
 }
 
+/**
+ * Fade out index.html's refresh splash (logo screen) once the page is ready. Waits for the brand
+ * fonts and the header logo (max 1.2 s) so the page appears complete — no font swap or logo pop-in.
+ */
+export function releaseSplash() {
+  const w = typeof window !== 'undefined' ? (window as Window & { __ghtReleaseSplash?: () => void; __ghtLogo?: string }) : null;
+  const release = w?.__ghtReleaseSplash;
+  if (!w || !release) return;
+  w.__ghtReleaseSplash = undefined;
+  const logo = w.__ghtLogo
+    ? new Promise<void>((resolve) => {
+        const img = new Image();
+        img.onload = img.onerror = () => resolve();
+        img.src = w.__ghtLogo!;
+        if (img.complete) resolve();
+      })
+    : Promise.resolve();
+  const fonts = document.fonts?.ready ?? Promise.resolve();
+  void Promise.race([Promise.all([logo, fonts]), new Promise((r) => setTimeout(r, 1200))]).then(() => requestAnimationFrame(release));
+}
+
 /** True while index.html's instant hero photo is on screen (refresh / first load only). */
 export function takeInstantHero(): boolean {
   return typeof document !== 'undefined' && Boolean(document.getElementById('ght-instant-hero'));
@@ -108,6 +129,7 @@ export function takeInstantHero(): boolean {
  * (two animation frames later, so the real photo is on screen first — no gap, no flash).
  */
 export function releaseInstantHero() {
+  releaseSplash();
   const el = typeof document !== 'undefined' ? document.getElementById('ght-instant-hero') : null;
   if (!el || el.dataset.releasing) return;
   el.dataset.releasing = '1';

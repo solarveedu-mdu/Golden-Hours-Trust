@@ -18,7 +18,128 @@
     <link rel="preconnect" href="https://images.unsplash.com" />
     <style>
       html, body { margin: 0; background: #faf8f2; }
+      /* ---- Refresh splash: dark brand screen with the logo, painted before any JavaScript ---- */
+      html.ght-splashing, html.ght-splashing body { background: #0A241A; overflow: hidden; }
+      #ght-splash {
+        position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 22px; color: #fff;
+        background: radial-gradient(ellipse at 50% 42%, #164a35 0%, #0A241A 62%, #061810 100%);
+        transition: opacity .55s cubic-bezier(.22,1,.36,1), transform .55s cubic-bezier(.22,1,.36,1), filter .55s ease;
+      }
+      #ght-splash.out { opacity: 0; transform: scale(1.06); filter: blur(6px); pointer-events: none; }
+      #ght-splash .gs-emblem { position: relative; width: 132px; height: 132px; display: grid; place-items: center; animation: gs-rise .7s cubic-bezier(.22,1,.36,1) both; }
+      #ght-splash .gs-ring {
+        position: absolute; inset: 0; border-radius: 50%;
+        background: conic-gradient(from 0deg, transparent 0 55%, rgba(232,207,152,.15) 62%, #E8CF98 88%, #B8933F 100%);
+        -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+                mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+        animation: gs-spin 1.15s linear infinite;
+      }
+      #ght-splash .gs-track { position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(232,207,152,.18); }
+      #ght-splash .gs-glow { position: absolute; inset: 14px; border-radius: 50%; background: radial-gradient(circle, rgba(232,207,152,.28), transparent 70%); animation: gs-pulse 1.8s ease-in-out infinite; }
+      #ght-splash .gs-logo { position: relative; max-width: 84px; max-height: 84px; object-fit: contain; filter: drop-shadow(0 4px 14px rgba(0,0,0,.35)); animation: gs-beat 1.8s ease-in-out infinite; }
+      #ght-splash .gs-heart { position: relative; width: 58px; height: 58px; animation: gs-beat 1.8s ease-in-out infinite; }
+      #ght-splash .gs-name { text-align: center; line-height: 1; animation: gs-rise .7s .15s cubic-bezier(.22,1,.36,1) both; }
+      #ght-splash .gs-main { display: block; font: 700 1.6rem/1.1 Fraunces, Georgia, 'Times New Roman', serif; letter-spacing: -.01em; }
+      #ght-splash .gs-sub { display: block; margin-top: 8px; font: 700 .64rem/1 'Plus Jakarta Sans', system-ui, sans-serif; letter-spacing: .42em; text-transform: uppercase; color: #E8CF98; padding-left: .42em; }
+      #ght-splash .gs-bar { position: relative; width: 140px; height: 2px; border-radius: 2px; overflow: hidden; background: rgba(232,207,152,.15); animation: gs-rise .7s .3s cubic-bezier(.22,1,.36,1) both; }
+      #ght-splash .gs-bar::after { content: ''; position: absolute; inset: 0; width: 40%; border-radius: 2px; background: linear-gradient(90deg, transparent, #E8CF98, transparent); animation: gs-slide 1.2s ease-in-out infinite; }
+      @keyframes gs-spin { to { transform: rotate(360deg); } }
+      @keyframes gs-pulse { 0%, 100% { opacity: .55; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.06); } }
+      @keyframes gs-beat { 0%, 100% { transform: scale(1); } 14% { transform: scale(1.08); } 28% { transform: scale(1); } 42% { transform: scale(1.05); } 56% { transform: scale(1); } }
+      @keyframes gs-rise { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+      @keyframes gs-slide { from { transform: translateX(-110%); } to { transform: translateX(260%); } }
+      @media (prefers-reduced-motion: reduce) {
+        #ght-splash *, #ght-splash *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; }
+        #ght-splash .gs-ring { animation: gs-spin 2.4s linear infinite !important; }
+      }
     </style>
+    <!--
+      Refresh splash — the very first paint is the brand screen (never a white page).
+      Uses the uploaded logo + name cached from the last visit (localStorage 'ght:api:organization'),
+      otherwise the heart emblem. The logo is preloaded at the same size the header uses, so the header
+      logo is already in the browser cache when the splash fades out.
+      Removed by releaseSplash() in src/utils (when the page and its hero photo are ready), max 7 s.
+    -->
+    <script>
+      (function () {
+        try {
+          if (location.pathname.indexOf('/admin') === 0) return;
+          var org = null;
+          try {
+            var stored = JSON.parse(localStorage.getItem('ght:api:organization') || 'null');
+            org = stored && stored.value;
+          } catch (e) {}
+          var name = (org && typeof org.name === 'string' && org.name.trim()) || 'Golden Hours Trust';
+          var logo = org && typeof org.logoUrl === 'string' && org.logoUrl ? org.logoUrl : null;
+          if (logo && logo.indexOf('https://') !== 0 && logo.charAt(0) !== '/') logo = null;
+          // Same transform as imageUrl(url, 400) in src/utils, so the header reuses the cached file.
+          if (logo && logo.indexOf('res.cloudinary.com') !== -1 && logo.indexOf('/upload/') !== -1) logo = logo.replace('/upload/', '/upload/f_auto,q_auto,c_limit,w_400/');
+          var showName = !logo || !(org.settings && org.settings.branding && org.settings.branding.showNameWithLogo === false);
+
+          document.documentElement.classList.add('ght-splashing');
+          var el = document.createElement('div');
+          el.id = 'ght-splash';
+          el.setAttribute('role', 'status');
+          el.setAttribute('aria-label', 'Loading ' + name);
+
+          var emblem = document.createElement('div');
+          emblem.className = 'gs-emblem';
+          emblem.innerHTML = '<span class="gs-track"></span><span class="gs-glow"></span><span class="gs-ring"></span>';
+          var heartSvg = '<svg class="gs-heart" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gs-gold" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#E8CF98"/><stop offset="1" stop-color="#B8933F"/></linearGradient></defs><path d="M12 21s-7.5-4.6-7.5-10.2C4.5 8 6.5 6 9 6c1.4 0 2.4.7 3 1.7C12.6 6.7 13.6 6 15 6c2.5 0 4.5 2 4.5 4.8C19.5 16.4 12 21 12 21z" fill="url(#gs-gold)"/></svg>';
+          if (logo) {
+            var img = document.createElement('img');
+            img.className = 'gs-logo';
+            img.alt = '';
+            img.setAttribute('fetchpriority', 'high');
+            img.onerror = function () { img.insertAdjacentHTML('afterend', heartSvg); img.remove(); };
+            img.src = logo;
+            emblem.appendChild(img);
+            window.__ghtLogo = logo;
+          } else {
+            emblem.insertAdjacentHTML('beforeend', heartSvg);
+          }
+          el.appendChild(emblem);
+
+          if (showName) {
+            var words = name.split(/\s+/);
+            var box = document.createElement('div');
+            box.className = 'gs-name';
+            var main = document.createElement('span');
+            main.className = 'gs-main';
+            main.textContent = words.length > 1 ? words.slice(0, -1).join(' ') : name;
+            box.appendChild(main);
+            if (words.length > 1) {
+              var sub = document.createElement('span');
+              sub.className = 'gs-sub';
+              sub.textContent = words[words.length - 1];
+              box.appendChild(sub);
+            }
+            el.appendChild(box);
+          }
+          var bar = document.createElement('div');
+          bar.className = 'gs-bar';
+          el.appendChild(bar);
+
+          // Runs in <head> before <body> exists, so attach to <html>.
+          document.documentElement.appendChild(el);
+          window.__ghtSplashAt = Date.now();
+          // Safety net: never stay longer than 7 s.
+          setTimeout(function () { if (window.__ghtReleaseSplash) window.__ghtReleaseSplash(); }, 7000);
+          window.__ghtReleaseSplash = function () {
+            if (el.getAttribute('data-out')) return;
+            el.setAttribute('data-out', '1');
+            // Keep the animation on screen long enough to read as intentional (no 1-frame flash).
+            var wait = Math.max(0, 650 - (Date.now() - window.__ghtSplashAt));
+            setTimeout(function () {
+              el.className = 'out';
+              document.documentElement.classList.remove('ght-splashing');
+              setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 600);
+            }, wait);
+          };
+        } catch (e) {}
+      })();
+    </script>
     <!--
       Instant hero photo — no white or green screen while the site loads.
       Shows this page's hero photo the moment the HTML arrives (before any JavaScript):

@@ -12,6 +12,7 @@ import './index.css';
 import { peekCache } from './hooks/useApi';
 import { preloadHeroImage } from './sections/home/heroImages';
 import { HERO_IMAGE } from './assets/images';
+import { setupPrefetch } from './services/prefetch';
 
 // Start downloading the first hero image right away (before React renders) on the homepage.
 if (window.location.pathname === '/') {
@@ -44,3 +45,5 @@ const render = () =>
   </StrictMode>,
   );
 void Promise.race([preloadRoute(window.location.pathname).catch(() => undefined), new Promise((r) => setTimeout(r, 3000))]).then(render);
+// Load other pages ahead of time, so page changes never show an empty screen.
+setupPrefetch(preloadRoute);

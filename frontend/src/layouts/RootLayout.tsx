@@ -7,7 +7,7 @@ import { Navbar } from './Navbar';
 import { Footer } from './Footer';
 import { useOrganization } from '@/context/OrganizationContext';
 import { useScrolled } from '@/hooks';
-import { releaseInstantHero, SITE_URL, whatsappLink } from '@/utils';
+import { releaseInstantHero, releaseSplash, SITE_URL, whatsappLink } from '@/utils';
 import { usePreviewMode } from '@/hooks/usePageContent';
 import { Eye } from 'lucide-react';
 
@@ -106,6 +106,12 @@ export function RootLayout() {
     }, 300);
     return () => clearTimeout(t);
   }, [location.pathname]);
+  // The page is on screen: don't keep the refresh splash up for a slow hero photo (first visit) —
+  // index.html's blurred hero preview covers the photo area until it arrives.
+  useEffect(() => {
+    const t = setTimeout(releaseSplash, 2200);
+    return () => clearTimeout(t);
+  }, []);
   const firstPath = useRef(location.pathname);
   useEffect(() => {
     if (location.pathname !== firstPath.current) releaseInstantHero();
@@ -121,19 +127,17 @@ export function RootLayout() {
       <ScrollProgress />
       <OrganizationJsonLd />
       <Navbar />
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.main
-          id="main"
-          key={location.pathname}
-          tabIndex={-1}
-          className="min-h-screen outline-none"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1, transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] } }}
-          exit={{ opacity: 0, transition: { duration: 0.25 } }}
-        >
-          <Suspense fallback={<PageFallback />}>{outlet}</Suspense>
-        </motion.main>
-      </AnimatePresence>
+      {/*
+        Page changes swap straight from the old page to the new one — no fade-out to an empty
+        (white) screen in between. The Suspense boundary sits OUTSIDE the per-page <main>, so while
+        a page's code is still downloading React keeps the current page on screen (router
+        navigations run in a transition) instead of showing a blank loading panel.
+      */}
+      <Suspense fallback={<PageFallback />}>
+        <main id="main" key={location.pathname} tabIndex={-1} className="min-h-screen outline-none">
+          {outlet}
+        </main>
+      </Suspense>
       <Footer />
       <FloatingActions />
       <PreviewBanner />
